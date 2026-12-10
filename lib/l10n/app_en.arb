@@ -119,7 +119,7 @@
   "yourDailyLight": "Your daily light",
   "dailyLightQuestion": "How far to full light each day? You can change it any time.",
   "yourStepsFromPhone": "Your steps, from your phone",
-  "onlyStepCount": "Only the step count. No location, no battery drain, nothing leaves the phone.",
+  "onlyStepCount": "Only your step count — nothing leaves the phone. Location is optional.",
   "start": "Start",
   "allowStepCounting": "Allow step counting",
   "oneMoment": "One moment…",
@@ -133,7 +133,7 @@
   "settings": "Settings",
   "language": "Language",
   "languagePhone": "Phone language",
-  "dailyLightNote": "Full light when you reach it. Any step brightens the sky.",
+  "dailyLightNote": "Full light when you reach it. Every step takes you closer.",
   "yourHeight": "Your height",
   "cm": "{n} cm",
   "@cm": {
@@ -166,7 +166,7 @@
       }
     }
   },
-  "reminderPassed": "Next: tomorrow around {time}. {time} has passed today.",
+  "reminderPassed": "Next: tomorrow around {time}.",
   "@reminderPassed": {
     "placeholders": {
       "time": {
@@ -182,11 +182,8 @@
       }
     }
   },
-  "moreFromUs": "More from us",
-  "sakinaLine": "Quran verses for how you feel",
-  "majlisLine": "A quiz on the Quran and the Sunnah",
   "yourData": "Your data",
-  "dataNote": "Everything stays on this phone. Nūr reads only your step count: no location, no account.",
+  "dataNote": "Everything stays on this phone. Nūr reads only your step count — and, if you choose, your approximate location for prayer times and your Qibla direction, kept as one current place. No account, ever.",
   "privacyPolicy": "Privacy policy",
   "forgetTitle": "Forget all walks?",
   "forgetBody": "Your distances and the light you found. Your settings stay.",
@@ -246,24 +243,6 @@
   },
   "fromQuran": "From the Quran",
   "fromSunnah": "From the Sunnah",
-  "translationQuran": "Translation of the meaning (Saheeh International).",
-  "translationSunnah": "Translation of the meaning (sunnah.com).",
-  "readQuran": "Read with Arabic on {site}",
-  "@readQuran": {
-    "placeholders": {
-      "site": {
-        "type": "String"
-      }
-    }
-  },
-  "readSunnah": "Read with Arabic and grading on {site}",
-  "@readSunnah": {
-    "placeholders": {
-      "site": {
-        "type": "String"
-      }
-    }
-  },
   "couldNotOpen": "Couldn't open {site}.",
   "@couldNotOpen": {
     "placeholders": {
@@ -278,5 +257,164 @@
   "reminder3": "With hardship will be ease (94:5). Step out for a moment.",
   "reminder4": "A few steps today. Small and regular is beloved.",
   "reminder5": "Whatever the weather, a little light is waiting.",
-  "reminder6": "Your body has a right over you. Two minutes outside?"
+  "reminder6": "Your body has a right over you. Two minutes outside?",
+  "prayerWidgetOnHome": "Widget on home screen",
+  "prayerWidgetAdd": "Add prayer times widget",
+  "prayerWidgetAdded": "The prayer times widget is already added.",
+  "prayerWidgetAddHint": "One tap puts the prayer times widget on your home screen.",
+  "prayerWidgetPinManually": "Long-press your home screen, tap Widgets, pick Nūr.",
+  "prayerFajr": "Fajr",
+  "prayerDhuhr": "Dhuhr",
+  "prayerJumuah": "Jumu'ah",
+  "prayerAsr": "Asr",
+  "prayerMaghrib": "Maghrib",
+  "prayerIsha": "Isha",
+  "prayerNext": "NEXT PRAYER",
+  "prayerNow": "NOW",
+  "prayerCountdown": "in %s",
+  "prayerWidgetOff": "Turn on prayer times in Nūr's settings to see them here.",
+  "qibla": "Qibla",
+  "qiblaTurn": "Turn until the arrow points straight up.",
+  "qiblaNoCompass": "This device has no compass sensor, so Nūr can't point the way from here.",
+  "updateLocation": "Update location",
+  "locationFailed": "Couldn't read your location right now. Please try again.",
+  "locationTitle": "Location",
+  "locationAllowed": "Allowed. You can turn it off any time in your phone's settings.",
+  "locationOff": "Off. Nūr keeps using the place it last read, for the prayer times and the Qibla. Allow location again to update it after you move.",
+  "locationWhy": "Your approximate location, only for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.",
+  "locationWhyQibla": "Your approximate location, for your Qibla direction and the prayer times. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.",
+  "allowLocation": "Allow location",
+  "forgetPlace": "Forget this place",
+  "qiblaInfo": "{degrees}° from true north · {distance} to the Kaaba",
+  "@qiblaInfo": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "shapeYourNur": "Shape your Nūr",
+  "shapeBody": "Nūr walks beside everyone. Turn on what fits your days — all of this is in Settings too, and you can change any of it later.",
+  "prayerTimes": "Prayer times",
+  "prayerTimesNote": "Calculated from where you are, not downloaded: the standard (Shafi'i) convention for Asr. Not a replacement for a verified local timetable.",
+  "prayerLocationNote": "Prayer features use your approximate location. Nothing leaves the phone, and it stops being used the moment you turn them off.",
+  "skip": "Skip",
+  "stepsLowTitle": "Today's steps seem low?",
+  "stepsLowHelp": "If today's steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone's Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Installing Health Connect from the Play Store also helps.",
+  "moreGoal": "More…",
+  "showPrayerTimes": "Show today's prayer times",
+  "prayerSunrise": "Sunrise",
+  "angelsNote": "Fajr and Asr are also, by the hadith, when the night's and day's recording angels change over (Sahih Muslim 632).",
+  "ishraqLine": "After Fajr until sunrise ({from}–{to}): stay seated in dhikr, then pray two rak'ahs — the hadith promises the reward of a full Hajj and ʿUmrah (Jāmiʿ at-Tirmidhī 586, graded ḥasan).",
+  "@ishraqLine": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "showHijriDate": "Show today's Hijri date",
+  "hijriNote": "The calculated (civil) Islamic calendar. May land a day off your mosque's own moon-sighting announcement — that's normal, not an error here.",
+  "showIshraq": "Show Ishrāq note",
+  "ishraqNote": "A small line under the prayer times: stay seated in dhikr after Fajr until sunrise, then pray two rak'ahs.",
+  "widgetAppearance": "Widget appearance",
+  "widgetBackground": "Background",
+  "widgetPanel": "Panel",
+  "themeNight": "Night",
+  "themeAmber": "Amber",
+  "themeSage": "Sage",
+  "themePlain": "Plain",
+  "nextPrayerCaps": "NEXT PRAYER",
+  "onlyOutdoor": "Only count outdoor walks",
+  "onlyOutdoorNote": "When you are at a place you pinned, Nūr still tracks your steps but does not count them toward today's outdoor walk. Your places and walk data stay on this device and can be deleted anytime.",
+  "placesNote": "Up to three. Steps at these places still count toward your total, but not toward today's light.",
+  "addThisPlace": "Add this place",
+  "saveUsualPlace": "Save as a usual place?",
+  "placeName": "Name",
+  "placeRadius": "Radius",
+  "cancel": "Cancel",
+  "save": "Save",
+  "delete": "Delete",
+  "yourUsualPlaces": "Your usual places",
+  "maxPlaces": "Maximum 3 places. Remove one to add another.",
+  "placesNeedLocation": "Nūr needs location permission to pin usual places.",
+  "needPrecise": "This feature needs Precise location — Approximate is too fuzzy to tell your usual places apart. Tap Open settings, then switch Nūr's location to Precise.",
+  "fixedTime": "Fixed time",
+  "afterDhuhr": "After Dhuhr",
+  "helpAndContact": "Help and contact",
+  "helpNote": "A question, an idea, or something not working? Write to us — every message is read.",
+  "visitWebsite": "Visit the website",
+  "contactSupport": "Contact support",
+  "aboutNur": "About Nūr",
+  "aboutNote": "Nūr is free, with no ads and no account. Nothing to sign up for, nothing to pay.",
+  "tooltipQibla": "Qibla direction",
+  "aSign": "A sign",
+  "alongTheHours": "AT THE HOURS OF THE DAY",
+  "waitingHours": "{count} more waiting for walks at dawn, in the morning, before sunset, at dusk and at night.",
+  "daysWalkedThisMonth": "Days you walked this month",
+  "bestDay": "Best day",
+  "bestWeek": "Best week",
+  "@waitingHours": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "beingCounted": "+{amount} being counted…",
+  "countingAnyway": "Counting anyway",
+  "placesHint": "Pin a place to separate indoor steps from walks",
+  "askOutside": "{amount} while Nūr was closed. Were you outside?",
+  "yesOutside": "Yes, outside",
+  "noAtHome": "No, at home",
+  "countingFromNow": "Counting from now. Connect Health Connect to include the steps you took earlier today.",
+  "@beingCounted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@askOutside": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "readOwnOn": "Read in English on {site}",
+  "readEnglishOn": "Read in English on {site}",
+  "noteQuran": "Translation of the meaning (Saheeh International).",
+  "noteSunnah": "Translation of the meaning (sunnah.com).",
+  "noteSunnahEnglish": "Translation of the meaning (sunnah.com).",
+  "noteGermanDraft": "German translation: draft. The official hadeethenc.com translation will follow in a later update.",
+  "noteRussian": "Note for Russian readers: the Russian translation is provided in the app. Tap to open the original with Arabic and grading on sunnah.com.",
+  "@readOwnOn": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "@readEnglishOn": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "lastThird": "It's the night's last third, until {fajr} — many take this as the time a prayer is most readily answered (Sahih Muslim 758).",
+  "@lastThird": {
+    "placeholders": {
+      "fajr": {
+        "type": "String"
+      }
+    }
+  }
 }

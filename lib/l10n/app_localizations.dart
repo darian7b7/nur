@@ -6,7 +6,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_ru.dart';
 
 // ignore_for_file: type=lint
 
@@ -94,7 +96,9 @@ abstract class L {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
+    Locale('de'),
     Locale('en'),
+    Locale('ru'),
   ];
 
   /// No description provided for @appTitle.
@@ -544,7 +548,7 @@ abstract class L {
   /// No description provided for @onlyStepCount.
   ///
   /// In en, this message translates to:
-  /// **'Only the step count. No location, no battery drain, nothing leaves the phone.'**
+  /// **'Only your step count — nothing leaves the phone. Location is optional.'**
   String get onlyStepCount;
 
   /// No description provided for @start.
@@ -628,7 +632,7 @@ abstract class L {
   /// No description provided for @dailyLightNote.
   ///
   /// In en, this message translates to:
-  /// **'Full light when you reach it. Any step brightens the sky.'**
+  /// **'Full light when you reach it. Every step takes you closer.'**
   String get dailyLightNote;
 
   /// No description provided for @yourHeight.
@@ -700,7 +704,7 @@ abstract class L {
   /// No description provided for @reminderPassed.
   ///
   /// In en, this message translates to:
-  /// **'Next: tomorrow around {time}. {time} has passed today.'**
+  /// **'Next: tomorrow around {time}.'**
   String reminderPassed(String time);
 
   /// No description provided for @reminderFull.
@@ -708,24 +712,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Next: tomorrow around {time}. Today\'s light is already full, so none today.'**
   String reminderFull(String time);
-
-  /// No description provided for @moreFromUs.
-  ///
-  /// In en, this message translates to:
-  /// **'More from us'**
-  String get moreFromUs;
-
-  /// No description provided for @sakinaLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Quran verses for how you feel'**
-  String get sakinaLine;
-
-  /// No description provided for @majlisLine.
-  ///
-  /// In en, this message translates to:
-  /// **'A quiz on the Quran and the Sunnah'**
-  String get majlisLine;
 
   /// No description provided for @yourData.
   ///
@@ -736,7 +722,7 @@ abstract class L {
   /// No description provided for @dataNote.
   ///
   /// In en, this message translates to:
-  /// **'Everything stays on this phone. Nūr reads only your step count: no location, no account.'**
+  /// **'Everything stays on this phone. Nūr reads only your step count — and, if you choose, your approximate location for prayer times and your Qibla direction, kept as one current place. No account, ever.'**
   String get dataNote;
 
   /// No description provided for @privacyPolicy.
@@ -847,30 +833,6 @@ abstract class L {
   /// **'From the Sunnah'**
   String get fromSunnah;
 
-  /// No description provided for @translationQuran.
-  ///
-  /// In en, this message translates to:
-  /// **'Translation of the meaning (Saheeh International).'**
-  String get translationQuran;
-
-  /// No description provided for @translationSunnah.
-  ///
-  /// In en, this message translates to:
-  /// **'Translation of the meaning (sunnah.com).'**
-  String get translationSunnah;
-
-  /// No description provided for @readQuran.
-  ///
-  /// In en, this message translates to:
-  /// **'Read with Arabic on {site}'**
-  String readQuran(String site);
-
-  /// No description provided for @readSunnah.
-  ///
-  /// In en, this message translates to:
-  /// **'Read with Arabic and grading on {site}'**
-  String readSunnah(String site);
-
   /// No description provided for @couldNotOpen.
   ///
   /// In en, this message translates to:
@@ -918,6 +880,588 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your body has a right over you. Two minutes outside?'**
   String get reminder6;
+
+  /// No description provided for @prayerWidgetOnHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget on home screen'**
+  String get prayerWidgetOnHome;
+
+  /// No description provided for @prayerWidgetAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add prayer times widget'**
+  String get prayerWidgetAdd;
+
+  /// No description provided for @prayerWidgetAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'The prayer times widget is already added.'**
+  String get prayerWidgetAdded;
+
+  /// No description provided for @prayerWidgetAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One tap puts the prayer times widget on your home screen.'**
+  String get prayerWidgetAddHint;
+
+  /// No description provided for @prayerWidgetPinManually.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press your home screen, tap Widgets, pick Nūr.'**
+  String get prayerWidgetPinManually;
+
+  /// No description provided for @prayerFajr.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr'**
+  String get prayerFajr;
+
+  /// No description provided for @prayerDhuhr.
+  ///
+  /// In en, this message translates to:
+  /// **'Dhuhr'**
+  String get prayerDhuhr;
+
+  /// No description provided for @prayerJumuah.
+  ///
+  /// In en, this message translates to:
+  /// **'Jumu\'ah'**
+  String get prayerJumuah;
+
+  /// No description provided for @prayerAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'Asr'**
+  String get prayerAsr;
+
+  /// No description provided for @prayerMaghrib.
+  ///
+  /// In en, this message translates to:
+  /// **'Maghrib'**
+  String get prayerMaghrib;
+
+  /// No description provided for @prayerIsha.
+  ///
+  /// In en, this message translates to:
+  /// **'Isha'**
+  String get prayerIsha;
+
+  /// No description provided for @prayerNext.
+  ///
+  /// In en, this message translates to:
+  /// **'NEXT PRAYER'**
+  String get prayerNext;
+
+  /// No description provided for @prayerNow.
+  ///
+  /// In en, this message translates to:
+  /// **'NOW'**
+  String get prayerNow;
+
+  /// No description provided for @prayerCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'in %s'**
+  String get prayerCountdown;
+
+  /// No description provided for @prayerWidgetOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on prayer times in Nūr\'s settings to see them here.'**
+  String get prayerWidgetOff;
+
+  /// No description provided for @qibla.
+  ///
+  /// In en, this message translates to:
+  /// **'Qibla'**
+  String get qibla;
+
+  /// No description provided for @qiblaTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn until the arrow points straight up.'**
+  String get qiblaTurn;
+
+  /// No description provided for @qiblaNoCompass.
+  ///
+  /// In en, this message translates to:
+  /// **'This device has no compass sensor, so Nūr can\'t point the way from here.'**
+  String get qiblaNoCompass;
+
+  /// No description provided for @updateLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Update location'**
+  String get updateLocation;
+
+  /// No description provided for @locationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read your location right now. Please try again.'**
+  String get locationFailed;
+
+  /// No description provided for @locationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get locationTitle;
+
+  /// No description provided for @locationAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed. You can turn it off any time in your phone\'s settings.'**
+  String get locationAllowed;
+
+  /// No description provided for @locationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Nūr keeps using the place it last read, for the prayer times and the Qibla. Allow location again to update it after you move.'**
+  String get locationOff;
+
+  /// No description provided for @locationWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your approximate location, only for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.'**
+  String get locationWhy;
+
+  /// No description provided for @locationWhyQibla.
+  ///
+  /// In en, this message translates to:
+  /// **'Your approximate location, for your Qibla direction and the prayer times. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.'**
+  String get locationWhyQibla;
+
+  /// No description provided for @allowLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location'**
+  String get allowLocation;
+
+  /// No description provided for @forgetPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this place'**
+  String get forgetPlace;
+
+  /// No description provided for @qiblaInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{degrees}° from true north · {distance} to the Kaaba'**
+  String qiblaInfo(int degrees, String distance);
+
+  /// No description provided for @shapeYourNur.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape your Nūr'**
+  String get shapeYourNur;
+
+  /// No description provided for @shapeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nūr walks beside everyone. Turn on what fits your days — all of this is in Settings too, and you can change any of it later.'**
+  String get shapeBody;
+
+  /// No description provided for @prayerTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer times'**
+  String get prayerTimes;
+
+  /// No description provided for @prayerTimesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated from where you are, not downloaded: the standard (Shafi\'i) convention for Asr. Not a replacement for a verified local timetable.'**
+  String get prayerTimesNote;
+
+  /// No description provided for @prayerLocationNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer features use your approximate location. Nothing leaves the phone, and it stops being used the moment you turn them off.'**
+  String get prayerLocationNote;
+
+  /// No description provided for @skip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skip;
+
+  /// No description provided for @stepsLowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s steps seem low?'**
+  String get stepsLowTitle;
+
+  /// No description provided for @stepsLowHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Installing Health Connect from the Play Store also helps.'**
+  String get stepsLowHelp;
+
+  /// No description provided for @moreGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'More…'**
+  String get moreGoal;
+
+  /// No description provided for @showPrayerTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show today\'s prayer times'**
+  String get showPrayerTimes;
+
+  /// No description provided for @prayerSunrise.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunrise'**
+  String get prayerSunrise;
+
+  /// No description provided for @angelsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr and Asr are also, by the hadith, when the night\'s and day\'s recording angels change over (Sahih Muslim 632).'**
+  String get angelsNote;
+
+  /// No description provided for @ishraqLine.
+  ///
+  /// In en, this message translates to:
+  /// **'After Fajr until sunrise ({from}–{to}): stay seated in dhikr, then pray two rak\'ahs — the hadith promises the reward of a full Hajj and ʿUmrah (Jāmiʿ at-Tirmidhī 586, graded ḥasan).'**
+  String ishraqLine(String from, String to);
+
+  /// No description provided for @showHijriDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Show today\'s Hijri date'**
+  String get showHijriDate;
+
+  /// No description provided for @hijriNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The calculated (civil) Islamic calendar. May land a day off your mosque\'s own moon-sighting announcement — that\'s normal, not an error here.'**
+  String get hijriNote;
+
+  /// No description provided for @showIshraq.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Ishrāq note'**
+  String get showIshraq;
+
+  /// No description provided for @ishraqNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A small line under the prayer times: stay seated in dhikr after Fajr until sunrise, then pray two rak\'ahs.'**
+  String get ishraqNote;
+
+  /// No description provided for @widgetAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget appearance'**
+  String get widgetAppearance;
+
+  /// No description provided for @widgetBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get widgetBackground;
+
+  /// No description provided for @widgetPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel'**
+  String get widgetPanel;
+
+  /// No description provided for @themeNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get themeNight;
+
+  /// No description provided for @themeAmber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get themeAmber;
+
+  /// No description provided for @themeSage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sage'**
+  String get themeSage;
+
+  /// No description provided for @themePlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get themePlain;
+
+  /// No description provided for @nextPrayerCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'NEXT PRAYER'**
+  String get nextPrayerCaps;
+
+  /// No description provided for @onlyOutdoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Only count outdoor walks'**
+  String get onlyOutdoor;
+
+  /// No description provided for @onlyOutdoorNote.
+  ///
+  /// In en, this message translates to:
+  /// **'When you are at a place you pinned, Nūr still tracks your steps but does not count them toward today\'s outdoor walk. Your places and walk data stay on this device and can be deleted anytime.'**
+  String get onlyOutdoorNote;
+
+  /// No description provided for @placesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to three. Steps at these places still count toward your total, but not toward today\'s light.'**
+  String get placesNote;
+
+  /// No description provided for @addThisPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this place'**
+  String get addThisPlace;
+
+  /// No description provided for @saveUsualPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a usual place?'**
+  String get saveUsualPlace;
+
+  /// No description provided for @placeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get placeName;
+
+  /// No description provided for @placeRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Radius'**
+  String get placeRadius;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @yourUsualPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Your usual places'**
+  String get yourUsualPlaces;
+
+  /// No description provided for @maxPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum 3 places. Remove one to add another.'**
+  String get maxPlaces;
+
+  /// No description provided for @placesNeedLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Nūr needs location permission to pin usual places.'**
+  String get placesNeedLocation;
+
+  /// No description provided for @needPrecise.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature needs Precise location — Approximate is too fuzzy to tell your usual places apart. Tap Open settings, then switch Nūr\'s location to Precise.'**
+  String get needPrecise;
+
+  /// No description provided for @fixedTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed time'**
+  String get fixedTime;
+
+  /// No description provided for @afterDhuhr.
+  ///
+  /// In en, this message translates to:
+  /// **'After Dhuhr'**
+  String get afterDhuhr;
+
+  /// No description provided for @helpAndContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Help and contact'**
+  String get helpAndContact;
+
+  /// No description provided for @helpNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A question, an idea, or something not working? Write to us — every message is read.'**
+  String get helpNote;
+
+  /// No description provided for @visitWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit the website'**
+  String get visitWebsite;
+
+  /// No description provided for @contactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get contactSupport;
+
+  /// No description provided for @aboutNur.
+  ///
+  /// In en, this message translates to:
+  /// **'About Nūr'**
+  String get aboutNur;
+
+  /// No description provided for @aboutNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nūr is free, with no ads and no account. Nothing to sign up for, nothing to pay.'**
+  String get aboutNote;
+
+  /// No description provided for @tooltipQibla.
+  ///
+  /// In en, this message translates to:
+  /// **'Qibla direction'**
+  String get tooltipQibla;
+
+  /// No description provided for @aSign.
+  ///
+  /// In en, this message translates to:
+  /// **'A sign'**
+  String get aSign;
+
+  /// No description provided for @alongTheHours.
+  ///
+  /// In en, this message translates to:
+  /// **'AT THE HOURS OF THE DAY'**
+  String get alongTheHours;
+
+  /// No description provided for @waitingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more waiting for walks at dawn, in the morning, before sunset, at dusk and at night.'**
+  String waitingHours(String count);
+
+  /// No description provided for @daysWalkedThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Days you walked this month'**
+  String get daysWalkedThisMonth;
+
+  /// No description provided for @bestDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Best day'**
+  String get bestDay;
+
+  /// No description provided for @bestWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Best week'**
+  String get bestWeek;
+
+  /// No description provided for @beingCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} being counted…'**
+  String beingCounted(String amount);
+
+  /// No description provided for @countingAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting anyway'**
+  String get countingAnyway;
+
+  /// No description provided for @placesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin a place to separate indoor steps from walks'**
+  String get placesHint;
+
+  /// No description provided for @askOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} while Nūr was closed. Were you outside?'**
+  String askOutside(String amount);
+
+  /// No description provided for @yesOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, outside'**
+  String get yesOutside;
+
+  /// No description provided for @noAtHome.
+  ///
+  /// In en, this message translates to:
+  /// **'No, at home'**
+  String get noAtHome;
+
+  /// No description provided for @countingFromNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting from now. Connect Health Connect to include the steps you took earlier today.'**
+  String get countingFromNow;
+
+  /// No description provided for @readOwnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Read in English on {site}'**
+  String readOwnOn(String site);
+
+  /// No description provided for @readEnglishOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Read in English on {site}'**
+  String readEnglishOn(String site);
+
+  /// No description provided for @noteQuran.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation of the meaning (Saheeh International).'**
+  String get noteQuran;
+
+  /// No description provided for @noteSunnah.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation of the meaning (sunnah.com).'**
+  String get noteSunnah;
+
+  /// No description provided for @noteSunnahEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation of the meaning (sunnah.com).'**
+  String get noteSunnahEnglish;
+
+  /// No description provided for @noteGermanDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'German translation: draft. The official hadeethenc.com translation will follow in a later update.'**
+  String get noteGermanDraft;
+
+  /// No description provided for @noteRussian.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for Russian readers: the Russian translation is provided in the app. Tap to open the original with Arabic and grading on sunnah.com.'**
+  String get noteRussian;
+
+  /// No description provided for @lastThird.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s the night\'s last third, until {fajr} — many take this as the time a prayer is most readily answered (Sahih Muslim 758).'**
+  String lastThird(String fajr);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {
@@ -930,7 +1474,7 @@ class _LDelegate extends LocalizationsDelegate<L> {
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['ar', 'en'].contains(locale.languageCode);
+      <String>['ar', 'de', 'en', 'ru'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_LDelegate old) => false;
@@ -941,8 +1485,12 @@ L lookupL(Locale locale) {
   switch (locale.languageCode) {
     case 'ar':
       return LAr();
+    case 'de':
+      return LDe();
     case 'en':
       return LEn();
+    case 'ru':
+      return LRu();
   }
 
   throw FlutterError(

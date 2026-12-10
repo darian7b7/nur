@@ -52,3 +52,7 @@ app.*.map.json
 
 # Local path to family_kit while working on it
 pubspec_overrides.yaml
+
+# Built Android files and local APKs
+/android/build/
+*.apk

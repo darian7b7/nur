@@ -19,7 +19,7 @@ class Collection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    const ink = Color(0xFFF4F1EA);
+    const ink = cream;
     final muted = ink.withValues(alpha: 0.65);
     final all = allLights;
     final count = all.where((l) => store.found.containsKey(l.id)).length;
@@ -28,6 +28,18 @@ class Collection extends StatelessWidget {
     final today = DateTime.now();
     final l = context.l;
     final dayLetter = DateFormat.EEEEE(context.lang); // M T W … in the reader's language
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: TextStyle(color: muted, fontSize: 12, letterSpacing: context.lang == 'ar' ? 0 : 1.6, fontWeight: FontWeight.w700),
+      ),
+    );
+    // A kind of light: its title, the ones found (newest first), and how many still wait.
+    List<Widget> section(String title, List<Light> lights, String Function(String count) waiting) {
+      final left = lights.where((x) => !store.found.containsKey(x.id)).length;
+      return [header(title), ..._found(lights, store), _Waiting(waiting('$left'), show: left > 0)];
+    }
 
     return Scaffold(
       backgroundColor: night,
@@ -69,45 +81,32 @@ class Collection extends StatelessWidget {
                             ),
                         ],
                       ),
+                      if (store.bestDay > 0) ...[
+                        const SizedBox(height: 18),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Figure('${store.daysOutThisMonth}', l.daysWalkedThisMonth),
+                            _Figure(context.dist(store.bestDay), l.bestDay),
+                            _Figure(context.dist(store.bestWeek), l.bestWeek),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 22),
-              Text(
-                l.alongEachDay,
-                style: TextStyle(color: muted, fontSize: 12, letterSpacing: context.lang == 'ar' ? 0 : 1.6, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              ..._found(pool, store),
-              _Waiting(
-                l.waitingWalks('${pool.where((x) => !store.found.containsKey(x.id)).length}'),
-                show: pool.any((x) => !store.found.containsKey(x.id)),
-              ),
+              ...section(l.alongEachDay, pool, l.waitingWalks),
               const SizedBox(height: 14),
-              Text(
-                l.alongLongPath,
-                style: TextStyle(color: muted, fontSize: 12, letterSpacing: context.lang == 'ar' ? 0 : 1.6, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
+              ...section(l.alongTheHours, times, l.waitingHours),
+              const SizedBox(height: 14),
+              header(l.alongLongPath),
               for (final (_, l) in longPath) _Entry(light: l, foundOn: store.found[l.id]),
               const SizedBox(height: 14),
-              Text(
-                l.harderDays,
-                style: TextStyle(color: muted, fontSize: 12, letterSpacing: context.lang == 'ar' ? 0 : 1.6, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              ..._found([...hardDays, ...rains], store),
-              _Waiting(
-                l.waitingHarder('${[...hardDays, ...rains].where((x) => !store.found.containsKey(x.id)).length}'),
-                show: [...hardDays, ...rains].any((x) => !store.found.containsKey(x.id)),
-              ),
+              ...section(l.harderDays, [...hardDays, ...rains], l.waitingHarder),
               const SizedBox(height: 14),
-              Text(
-                l.whyWeWalk,
-                style: TextStyle(color: muted, fontSize: 12, letterSpacing: context.lang == 'ar' ? 0 : 1.6, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
+              header(l.whyWeWalk),
               for (final l in why)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -145,7 +144,7 @@ class _Waiting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFFF4F1EA);
+    const ink = cream;
     if (!show) return const SizedBox();
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -175,7 +174,7 @@ class _Entry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFFF4F1EA);
+    const ink = cream;
     if (foundOn != null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -199,6 +198,29 @@ class _Entry extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One of the month's figures: the number, and what it counts.
+class _Figure extends StatelessWidget {
+  const _Figure(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = cream;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(color: ink.withValues(alpha: 0.65), fontSize: 12, height: 1.25)),
+        ],
       ),
     );
   }

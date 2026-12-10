@@ -7,22 +7,23 @@ import 'package:nur/core/light.dart';
 import 'package:nur/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'nur_test.dart' show loadTestContent, FakeSteps;
+import 'nur_test.dart' show loadTestContent, FakeSteps, FakeHomeScreenWidget, FakeLocation;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadTestContent);
   test('5000 random events: the day only grows, every light is real, nothing throws', () async {
     final r = Random(3);
     final steps = FakeSteps();
     SharedPreferences.setMockInitialValues({});
-    var s = await Store.load(steps: steps);
+    var s = await Store.load(steps: steps, homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
     var raw = r.nextInt(100000);
     var lastSteps = 0;
     for (var i = 0; i < 5000; i++) {
       switch (r.nextInt(10)) {
         case 0:
           s.stopLive();
-          s = await Store.load(steps: steps); // Nūr closed and opened again
+          s = await Store.load(steps: steps, homeWidget: FakeHomeScreenWidget(), location: FakeLocation()); // Nūr closed and opened again
         case 1:
           raw = r.nextInt(50); // the phone restarted
         case 2:
@@ -52,15 +53,15 @@ void main() {
     }
   });
 
-  test('every day for 10 years: a path of 10 different lights, the long path in order', () {
+  test('every day for 10 years: a path of 5 different lights, the long path in order', () {
     for (var d = 0; d < 3650; d++) {
       final day = DateTime(2026, 1, 1 + d);
-      final path = pathFor(day);
+      final path = pathFor(day, 2000, {});
       expect(path.length, dayMarks.length);
       expect(path.map((e) => e.$2.id).toSet().length, dayMarks.length);
-      expect(foundToday(1 << 30, day).length, dayMarks.length);
+      expect(foundToday(1 << 30, day, 2000, {}).length, dayMarks.length);
     }
-    expect(pathFor(DateTime(2020, 5, 5)).length, dayMarks.length, reason: 'a phone clock set in the past');
+    expect(pathFor(DateTime(2020, 5, 5), 2000, {}).length, dayMarks.length, reason: 'a phone clock set in the past');
   });
 
   test('saved data of every odd shape opens', () async {
@@ -72,7 +73,7 @@ void main() {
           if (r.nextBool()) k: values[r.nextInt(values.length)],
       };
       SharedPreferences.setMockInitialValues({'nur.v1': jsonEncode(j)});
-      final s = await Store.load(steps: FakeSteps());
+      final s = await Store.load(steps: FakeSteps(), homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
       expect(() => s.setTodaySteps(r.nextInt(5000)), returnsNormally, reason: jsonEncode(j));
       expect(s.goal, inInclusiveRange(200, 30000));
     }

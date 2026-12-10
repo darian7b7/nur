@@ -260,7 +260,7 @@ class LEn extends L {
 
   @override
   String get onlyStepCount =>
-      'Only the step count. No location, no battery drain, nothing leaves the phone.';
+      'Only your step count — nothing leaves the phone. Location is optional.';
 
   @override
   String get start => 'Start';
@@ -306,7 +306,7 @@ class LEn extends L {
 
   @override
   String get dailyLightNote =>
-      'Full light when you reach it. Any step brightens the sky.';
+      'Full light when you reach it. Every step takes you closer.';
 
   @override
   String get yourHeight => 'Your height';
@@ -351,7 +351,7 @@ class LEn extends L {
 
   @override
   String reminderPassed(String time) {
-    return 'Next: tomorrow around $time. $time has passed today.';
+    return 'Next: tomorrow around $time.';
   }
 
   @override
@@ -360,20 +360,11 @@ class LEn extends L {
   }
 
   @override
-  String get moreFromUs => 'More from us';
-
-  @override
-  String get sakinaLine => 'Quran verses for how you feel';
-
-  @override
-  String get majlisLine => 'A quiz on the Quran and the Sunnah';
-
-  @override
   String get yourData => 'Your data';
 
   @override
   String get dataNote =>
-      'Everything stays on this phone. Nūr reads only your step count: no location, no account.';
+      'Everything stays on this phone. Nūr reads only your step count — and, if you choose, your approximate location for prayer times and your Qibla direction, kept as one current place. No account, ever.';
 
   @override
   String get privacyPolicy => 'Privacy policy';
@@ -441,23 +432,6 @@ class LEn extends L {
   String get fromSunnah => 'From the Sunnah';
 
   @override
-  String get translationQuran =>
-      'Translation of the meaning (Saheeh International).';
-
-  @override
-  String get translationSunnah => 'Translation of the meaning (sunnah.com).';
-
-  @override
-  String readQuran(String site) {
-    return 'Read with Arabic on $site';
-  }
-
-  @override
-  String readSunnah(String site) {
-    return 'Read with Arabic and grading on $site';
-  }
-
-  @override
   String couldNotOpen(String site) {
     return 'Couldn\'t open $site.';
   }
@@ -485,4 +459,336 @@ class LEn extends L {
   @override
   String get reminder6 =>
       'Your body has a right over you. Two minutes outside?';
+
+  @override
+  String get prayerWidgetOnHome => 'Widget on home screen';
+
+  @override
+  String get prayerWidgetAdd => 'Add prayer times widget';
+
+  @override
+  String get prayerWidgetAdded => 'The prayer times widget is already added.';
+
+  @override
+  String get prayerWidgetAddHint =>
+      'One tap puts the prayer times widget on your home screen.';
+
+  @override
+  String get prayerWidgetPinManually =>
+      'Long-press your home screen, tap Widgets, pick Nūr.';
+
+  @override
+  String get prayerFajr => 'Fajr';
+
+  @override
+  String get prayerDhuhr => 'Dhuhr';
+
+  @override
+  String get prayerJumuah => 'Jumu\'ah';
+
+  @override
+  String get prayerAsr => 'Asr';
+
+  @override
+  String get prayerMaghrib => 'Maghrib';
+
+  @override
+  String get prayerIsha => 'Isha';
+
+  @override
+  String get prayerNext => 'NEXT PRAYER';
+
+  @override
+  String get prayerNow => 'NOW';
+
+  @override
+  String get prayerCountdown => 'in %s';
+
+  @override
+  String get prayerWidgetOff =>
+      'Turn on prayer times in Nūr\'s settings to see them here.';
+
+  @override
+  String get qibla => 'Qibla';
+
+  @override
+  String get qiblaTurn => 'Turn until the arrow points straight up.';
+
+  @override
+  String get qiblaNoCompass =>
+      'This device has no compass sensor, so Nūr can\'t point the way from here.';
+
+  @override
+  String get updateLocation => 'Update location';
+
+  @override
+  String get locationFailed =>
+      'Couldn\'t read your location right now. Please try again.';
+
+  @override
+  String get locationTitle => 'Location';
+
+  @override
+  String get locationAllowed =>
+      'Allowed. You can turn it off any time in your phone\'s settings.';
+
+  @override
+  String get locationOff =>
+      'Off. Nūr keeps using the place it last read, for the prayer times and the Qibla. Allow location again to update it after you move.';
+
+  @override
+  String get locationWhy =>
+      'Your approximate location, only for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.';
+
+  @override
+  String get locationWhyQibla =>
+      'Your approximate location, for your Qibla direction and the prayer times. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.';
+
+  @override
+  String get allowLocation => 'Allow location';
+
+  @override
+  String get forgetPlace => 'Forget this place';
+
+  @override
+  String qiblaInfo(int degrees, String distance) {
+    return '$degrees° from true north · $distance to the Kaaba';
+  }
+
+  @override
+  String get shapeYourNur => 'Shape your Nūr';
+
+  @override
+  String get shapeBody =>
+      'Nūr walks beside everyone. Turn on what fits your days — all of this is in Settings too, and you can change any of it later.';
+
+  @override
+  String get prayerTimes => 'Prayer times';
+
+  @override
+  String get prayerTimesNote =>
+      'Calculated from where you are, not downloaded: the standard (Shafi\'i) convention for Asr. Not a replacement for a verified local timetable.';
+
+  @override
+  String get prayerLocationNote =>
+      'Prayer features use your approximate location. Nothing leaves the phone, and it stops being used the moment you turn them off.';
+
+  @override
+  String get skip => 'Skip';
+
+  @override
+  String get stepsLowTitle => 'Today\'s steps seem low?';
+
+  @override
+  String get stepsLowHelp =>
+      'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Installing Health Connect from the Play Store also helps.';
+
+  @override
+  String get moreGoal => 'More…';
+
+  @override
+  String get showPrayerTimes => 'Show today\'s prayer times';
+
+  @override
+  String get prayerSunrise => 'Sunrise';
+
+  @override
+  String get angelsNote =>
+      'Fajr and Asr are also, by the hadith, when the night\'s and day\'s recording angels change over (Sahih Muslim 632).';
+
+  @override
+  String ishraqLine(String from, String to) {
+    return 'After Fajr until sunrise ($from–$to): stay seated in dhikr, then pray two rak\'ahs — the hadith promises the reward of a full Hajj and ʿUmrah (Jāmiʿ at-Tirmidhī 586, graded ḥasan).';
+  }
+
+  @override
+  String get showHijriDate => 'Show today\'s Hijri date';
+
+  @override
+  String get hijriNote =>
+      'The calculated (civil) Islamic calendar. May land a day off your mosque\'s own moon-sighting announcement — that\'s normal, not an error here.';
+
+  @override
+  String get showIshraq => 'Show Ishrāq note';
+
+  @override
+  String get ishraqNote =>
+      'A small line under the prayer times: stay seated in dhikr after Fajr until sunrise, then pray two rak\'ahs.';
+
+  @override
+  String get widgetAppearance => 'Widget appearance';
+
+  @override
+  String get widgetBackground => 'Background';
+
+  @override
+  String get widgetPanel => 'Panel';
+
+  @override
+  String get themeNight => 'Night';
+
+  @override
+  String get themeAmber => 'Amber';
+
+  @override
+  String get themeSage => 'Sage';
+
+  @override
+  String get themePlain => 'Plain';
+
+  @override
+  String get nextPrayerCaps => 'NEXT PRAYER';
+
+  @override
+  String get onlyOutdoor => 'Only count outdoor walks';
+
+  @override
+  String get onlyOutdoorNote =>
+      'When you are at a place you pinned, Nūr still tracks your steps but does not count them toward today\'s outdoor walk. Your places and walk data stay on this device and can be deleted anytime.';
+
+  @override
+  String get placesNote =>
+      'Up to three. Steps at these places still count toward your total, but not toward today\'s light.';
+
+  @override
+  String get addThisPlace => 'Add this place';
+
+  @override
+  String get saveUsualPlace => 'Save as a usual place?';
+
+  @override
+  String get placeName => 'Name';
+
+  @override
+  String get placeRadius => 'Radius';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get yourUsualPlaces => 'Your usual places';
+
+  @override
+  String get maxPlaces => 'Maximum 3 places. Remove one to add another.';
+
+  @override
+  String get placesNeedLocation =>
+      'Nūr needs location permission to pin usual places.';
+
+  @override
+  String get needPrecise =>
+      'This feature needs Precise location — Approximate is too fuzzy to tell your usual places apart. Tap Open settings, then switch Nūr\'s location to Precise.';
+
+  @override
+  String get fixedTime => 'Fixed time';
+
+  @override
+  String get afterDhuhr => 'After Dhuhr';
+
+  @override
+  String get helpAndContact => 'Help and contact';
+
+  @override
+  String get helpNote =>
+      'A question, an idea, or something not working? Write to us — every message is read.';
+
+  @override
+  String get visitWebsite => 'Visit the website';
+
+  @override
+  String get contactSupport => 'Contact support';
+
+  @override
+  String get aboutNur => 'About Nūr';
+
+  @override
+  String get aboutNote =>
+      'Nūr is free, with no ads and no account. Nothing to sign up for, nothing to pay.';
+
+  @override
+  String get tooltipQibla => 'Qibla direction';
+
+  @override
+  String get aSign => 'A sign';
+
+  @override
+  String get alongTheHours => 'AT THE HOURS OF THE DAY';
+
+  @override
+  String waitingHours(String count) {
+    return '$count more waiting for walks at dawn, in the morning, before sunset, at dusk and at night.';
+  }
+
+  @override
+  String get daysWalkedThisMonth => 'Days you walked this month';
+
+  @override
+  String get bestDay => 'Best day';
+
+  @override
+  String get bestWeek => 'Best week';
+
+  @override
+  String beingCounted(String amount) {
+    return '+$amount being counted…';
+  }
+
+  @override
+  String get countingAnyway => 'Counting anyway';
+
+  @override
+  String get placesHint => 'Pin a place to separate indoor steps from walks';
+
+  @override
+  String askOutside(String amount) {
+    return '$amount while Nūr was closed. Were you outside?';
+  }
+
+  @override
+  String get yesOutside => 'Yes, outside';
+
+  @override
+  String get noAtHome => 'No, at home';
+
+  @override
+  String get countingFromNow =>
+      'Counting from now. Connect Health Connect to include the steps you took earlier today.';
+
+  @override
+  String readOwnOn(String site) {
+    return 'Read in English on $site';
+  }
+
+  @override
+  String readEnglishOn(String site) {
+    return 'Read in English on $site';
+  }
+
+  @override
+  String get noteQuran => 'Translation of the meaning (Saheeh International).';
+
+  @override
+  String get noteSunnah => 'Translation of the meaning (sunnah.com).';
+
+  @override
+  String get noteSunnahEnglish => 'Translation of the meaning (sunnah.com).';
+
+  @override
+  String get noteGermanDraft =>
+      'German translation: draft. The official hadeethenc.com translation will follow in a later update.';
+
+  @override
+  String get noteRussian =>
+      'Note for Russian readers: the Russian translation is provided in the app. Tap to open the original with Arabic and grading on sunnah.com.';
+
+  @override
+  String lastThird(String fajr) {
+    return 'It\'s the night\'s last third, until $fajr — many take this as the time a prayer is most readily answered (Sahih Muslim 758).';
+  }
 }

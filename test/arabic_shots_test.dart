@@ -12,7 +12,7 @@ import 'package:nur/store.dart';
 import 'package:nur/ui/light_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'nur_test.dart' show loadTestContent, FakeSteps, settle;
+import 'nur_test.dart' show loadTestContent, FakeSteps, settle, FakeHomeScreenWidget, FakeLocation;
 import 'screens_test.dart' show loadFonts;
 
 const out = String.fromEnvironment('SHOTS');
@@ -35,7 +35,7 @@ void main() {
     addTearDown(tester.view.reset);
     final steps = FakeSteps()..isConnected = true;
     SharedPreferences.setMockInitialValues({});
-    final store = await Store.load(steps: steps);
+    final store = await Store.load(steps: steps, homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
     store.setLanguage('ar');
     await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: NurApp(store: store)));
     await settle(tester, 15);

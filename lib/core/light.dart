@@ -1,20 +1,43 @@
 // The light you find by walking: verses and authentic hadith about walking, the earth, light, hardship
-// and hope. The texts themselves live in assets/content/lights.json (English and the original Arabic,
-// each checked against its source by tool/build_content.py); this file is what Nūr does with them.
-// Pure Dart.
+// and hope. The texts live in assets/content/content.json (the original Arabic, English, German and
+// Russian, each with its source); this file is what Nūr does with them. Pure Dart.
 
 import 'dart:convert';
 import 'dart:math';
 
+import 'quran_refs.dart';
+import 'signs.dart';
+import 'sun_times.dart';
+
 class Light {
-  const Light({required this.id, required this.text, required this.arabic, required this.source, required this.sourceArabic, this.surah, this.ayah});
+  const Light({
+    required this.id,
+    required this.en,
+    required this.arabic,
+    this.de,
+    this.deDraft,
+    this.ru,
+    required this.source,
+    required this.sourceArabic,
+    this.sourceDe,
+    this.sourceRu,
+    this.deHid,
+    this.surah,
+    this.ayah,
+  });
 
   factory Light.fromJson(Map<String, dynamic> j) => Light(
     id: j['id'] as String,
-    text: j['en'] as String,
+    en: j['en'] as String,
     arabic: j['ar'] as String,
+    de: j['de'] as String?,
+    deDraft: j['deDraft'] as String?,
+    ru: j['ru'] as String?,
     source: j['source'] as String,
     sourceArabic: j['sourceAr'] as String,
+    sourceDe: j['sourceDe'] as String?,
+    sourceRu: j['sourceRu'] as String?,
+    deHid: j['deHid'] as String?,
     surah: j['surah'] as int?,
     ayah: j['ayah'] as int?,
   );
@@ -22,16 +45,26 @@ class Light {
   final String id;
 
   /// The English: Saheeh International for the Quran, the sunnah.com English for hadith.
-  final String text;
+  final String en;
 
   /// The original Arabic (the Quran in Uthmani script).
   final String arabic;
 
-  /// "Al-Mulk 67:15", "Sahih Muslim 898".
-  final String source;
+  /// German: Bubenheim for the Quran, HadeethEnc for hadith; a draft where HadeethEnc has none yet.
+  final String? de;
+  final String? deDraft;
 
-  /// "الملك ١٥", "صحيح مسلم ٨٩٨".
+  /// Russian: Rwwad for the Quran, HadeethEnc for hadith.
+  final String? ru;
+
+  /// "Al-Mulk 67:15", "Sahih Muslim 898", and the same in Arabic, German and Russian.
+  final String source;
   final String sourceArabic;
+  final String? sourceDe;
+  final String? sourceRu;
+
+  /// The hadith's number on HadeethEnc, for its German page.
+  final String? deHid;
 
   /// The surah and ayah (null for hadith).
   final int? surah;
@@ -39,54 +72,91 @@ class Light {
 
   bool get isQuran => surah != null;
 
-  /// The text to read in [language]: the Arabic in Arabic, the English otherwise.
-  String textIn(String language) => language == 'ar' ? arabic : text;
-  String sourceIn(String language) => language == 'ar' ? sourceArabic : source;
+  /// The text to read in [language]; English where there is no translation yet.
+  String textIn(String language) => switch (language) {
+    'ar' => withoutVerseMarkers(arabic),
+    'de' => de ?? deDraft ?? en,
+    'ru' => ru ?? en,
+    _ => en,
+  };
+
+  String sourceIn(String language) => switch (language) {
+    'ar' => sourceArabic,
+    'de' => sourceDe ?? source,
+    'ru' => sourceRu ?? source,
+    _ => source,
+  };
 
   /// Where to read it at its source: the exact ayah on quran.com, the exact hadith on sunnah.com.
   Uri get sourceUrl {
     final q = RegExp(r'(\d+):(\d+)(?:–(\d+))?$').firstMatch(source);
-    if (isQuran && q != null) return Uri.parse('https://quran.com/${q[1]}/${q[2]}${q[3] == null ? '' : '-${q[3]}'}');
+    if (surah != null && q != null) return Uri.parse('https://quran.com/${q[1]}/${q[2]}${q[3] == null ? '' : '-${q[3]}'}');
     final h = RegExp(r'^Sahih (Muslim|al-Bukhari) (\d+)$').firstMatch(source)!;
     return Uri.parse('https://sunnah.com/${h[1] == 'Muslim' ? 'muslim' : 'bukhari'}:${h[2]}');
   }
 
-  /// "quran.com" or "sunnah.com", for the button.
-  String get sourceSite => isQuran ? 'quran.com' : 'sunnah.com';
+  /// Where the translation in [language] comes from (QuranEnc, HadeethEnc), or null if none is shown.
+  Uri? translationSourceUrl(String language) {
+    if (surah != null && ayah != null) {
+      final translation = switch (language) {
+        'de' when de != null => 'german_bubenheim',
+        'ru' when ru != null => 'russian_rwwad',
+        _ => null,
+      };
+      if (translation == null) return null;
+      return Uri.parse('https://quranenc.com/en/browse/$translation/$surah/$ayah');
+    }
+    if (language == 'de' && deHid != null) return Uri.parse('https://hadeethenc.com/de/browse/hadith/$deHid');
+    return null;
+  }
 }
 
-/// Where the day's lights are found: metres walked today.
-const dayMarks = [300, 700, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000];
+/// Where the day's lights are found, in metres for a goal of 2 km (see [_mark]).
+const dayMarks = [300, 1000, 2000, 3000, 4000];
 
-/// Where the content file is, for loading it.
-const contentAsset = 'assets/content/lights.json';
+/// The themes of the day's path. Each round of a theme uses its own order.
+const _themes = ['setOut', 'gratitude', 'way', 'fullLight', 'striving', 'near'];
 
 /// Reads the content file (call once, before anything else here is used).
 void loadContent(String json) {
   final j = jsonDecode(json) as Map<String, dynamic>;
   List<Light> list(String key) => [for (final x in j[key] as List) Light.fromJson(x as Map<String, dynamic>)];
   dawn = Light.fromJson(j['dawn'] as Map<String, dynamic>);
+  dawnPool = list('dawnPool');
   pool = list('pool');
+  times = list('times');
+  _hourOf = {for (final x in j['times'] as List) (x as Map<String, dynamic>)['id'] as String: x['time'] as String};
   longPath = [for (final x in j['long'] as List) ((x as Map<String, dynamic>)['km'] as int, Light.fromJson(x))];
   hardDays = list('hardDays');
   rains = list('rains');
   why = list('why');
-  // The pool in two fixed halves. Each round of the pool is the first half shuffled, then the second
-  // half shuffled: within a round nothing repeats, and where one round meets the next, the end (second
-  // half) and the start (first half) share nothing. So no light is found two days in a row.
-  _halves = [
-    [for (var i = 0; i < pool.length; i += 2) pool[i]],
-    [for (var i = 1; i < pool.length; i += 2) pool[i]],
-  ];
+  signs = [for (final x in j['signs'] as List) Sign.fromJson(x as Map<String, dynamic>)];
+  final themeOf = {for (final x in j['pool'] as List) (x as Map<String, dynamic>)['id'] as String: x['theme'] as String?};
+  // Each theme in two fixed halves. A round is the first half shuffled, then the second: nothing
+  // repeats within a round, and where one round meets the next, the end and the start share nothing.
+  _halves = {
+    for (final theme in _themes)
+      theme: () {
+        final of = [for (final l in pool) if (themeOf[l.id] == theme) l];
+        return [
+          [for (var i = 0; i < of.length; i += 2) of[i]],
+          [for (var i = 1; i < of.length; i += 2) of[i]],
+        ];
+      }(),
+  };
   _rounds.clear();
 }
 
-/// Shown at dawn, before the first step: what the app is about.
+/// Shown at dawn, before the first step: what the app is about; and the other verses for dawn.
 late Light dawn;
+late List<Light> dawnPool;
 
-/// Everything that can be found along a day's path. Each day draws its own, in a new order: tomorrow
-/// never repeats today, and nothing comes back before the whole pool has been seen.
+/// Everything that can be found along a day's path, by theme (see [markThemesOn]).
 late List<Light> pool;
+
+/// The light of the hour: verses for Fajr, the forenoon, Asr, Maghrib and the night.
+late List<Light> times;
+late Map<String, String> _hourOf;
 
 /// Found over all your walks together: (kilometres in total, the light). Found once; always the same.
 late List<(int km, Light)> longPath;
@@ -101,25 +171,62 @@ late List<Light> rains;
 late List<Light> why;
 
 /// Everything there is to find.
-List<Light> get allLights => [...pool, for (final (_, l) in longPath) l, ...hardDays, ...rains];
+List<Light> get allLights => [...pool, ...times, for (final (_, l) in longPath) l, ...hardDays, ...rains];
+
+/// The first light, shown when you start.
+Light get welcomeLight => pool.firstWhere((l) => l.id == 'q25_62');
 
 /// The day number, counted from 1 January 2026 (by the calendar, not the clock).
 int dayNumber(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(2026)).inDays;
 
-var _halves = <List<Light>>[];
+late Map<String, List<List<Light>>> _halves;
 
-List<Light> _round(int r) => [
-  for (final (h, half) in _halves.indexed) ...([...half]..shuffle(Random(r * 2 + h + 7))),
+List<Light> _round(String theme, int r) => [
+  for (final (h, half) in _halves[theme]!.indexed)
+    ...([...half]..shuffle(Random(r * 2 + h + 7 + 1000 * _themes.indexOf(theme)))),
 ];
 
-final _rounds = <int, List<Light>>{};
+final _rounds = <(String, int), List<Light>>{};
 
-/// The lights on [day]'s path: one at each of [dayMarks].
-List<(int metres, Light)> pathFor(DateTime day) {
-  final start = max(0, dayNumber(day)) * dayMarks.length;
+/// The themes of [day]'s five lights: always setting out first, then the others taking turns.
+List<String> markThemesOn(int day) {
+  const pair = ['gratitude', 'way'], three = ['fullLight', 'near', 'striving'], pairBack = ['way', 'gratitude'];
+  return ['setOut', pair[day % 2], three[day % 3], pairBack[day % 2], three[(day + 1) % 3]];
+}
+
+/// How often [theme] came up on the days before [day].
+int _themeCountBefore(String theme, int day) {
+  var n = 0;
+  for (var d = 0; d < 6; d++) {
+    final c = markThemesOn(d).where((t) => t == theme).length;
+    n += c * (day ~/ 6) + (d < day % 6 ? c : 0);
+  }
+  return n;
+}
+
+/// A day mark for a daily goal of [goal] metres, to the nearest 10 m.
+int _mark(int metres, int goal) => (metres * goal / 2000 / 10).round() * 10;
+
+/// The lights on [day]'s path for a daily [goal]: one at each of [dayMarks]. Each theme's lights come
+/// in turn; one not [seen] before is preferred, and none comes twice in a day.
+List<(int metres, Light)> pathFor(DateTime day, int goal, Set<String> seen) {
+  final d = max(0, dayNumber(day));
+  final themes = markThemesOn(d);
+  final used = <String>{};
   return [
     for (final (i, m) in dayMarks.indexed)
-      (m, _rounds.putIfAbsent((start + i) ~/ pool.length, () => _round((start + i) ~/ pool.length))[(start + i) % pool.length]),
+      () {
+        final theme = themes[i];
+        final n = _halves[theme]!.expand((h) => h).length;
+        final k = _themeCountBefore(theme, d) + themes.take(i).where((t) => t == theme).length;
+        final round = _rounds.putIfAbsent((theme, k ~/ n), () => _round(theme, k ~/ n));
+        final order = [for (var j = 0; j < n; j++) round[(k + j) % n]];
+        final l =
+            order.where((l) => !seen.contains(l.id) && !used.contains(l.id)).firstOrNull ??
+            order.firstWhere((l) => !used.contains(l.id), orElse: () => order.first);
+        used.add(l.id);
+        return (_mark(m, goal), l);
+      }(),
   ];
 }
 
@@ -127,22 +234,44 @@ List<(int metres, Light)> pathFor(DateTime day) {
 Light hardDayFor(DateTime day) => hardDays[max(0, dayNumber(day)) % hardDays.length];
 Light rainFor(DateTime day) => rains[max(0, dayNumber(day)) % rains.length];
 
+/// The light for dawn on [day], taking turns.
+Light dawnFor(DateTime day) {
+  final all = [dawn, ...dawnPool];
+  return all[max(0, dayNumber(day)) % all.length];
+}
+
+/// Shown before the first step: the light for dawn in the morning (Fajr until Dhuhr, or 5 to 12
+/// without prayer times), otherwise why walking matters.
+Light beforeFirstStep(DateTime now, PrayerTimes? t) {
+  final morning = t != null ? !now.isBefore(t.fajr) && now.isBefore(t.dhuhr) : now.hour >= 5 && now.hour < 12;
+  return morning ? dawnFor(now) : why.first;
+}
+
+/// The light for the part of the day [hour] (see hourOf) on [day], one not [seen] before, or null.
+Light? hourLightFor(String hour, DateTime day, Set<String> seen) {
+  final of = [for (final l in times) if (_hourOf[l.id] == hour) l];
+  if (of.isEmpty) return null;
+  final start = max(0, dayNumber(day)) % of.length;
+  return [for (var i = 0; i < of.length; i++) of[(start + i) % of.length]].where((l) => !seen.contains(l.id)).firstOrNull;
+}
+
 /// The day's lights found by [metres] walked on [day].
-List<Light> foundToday(int metres, DateTime day) => [
-  for (final (m, l) in pathFor(day))
+List<Light> foundToday(int metres, DateTime day, int goal, Set<String> seen) => [
+  for (final (m, l) in pathFor(day, goal, seen))
     if (metres >= m) l,
 ];
 
 /// The next light on [day]'s path and how far it is, or null when all are found.
-(int metres, Light)? nextToday(int metres, DateTime day) {
-  for (final (m, l) in pathFor(day)) {
+(num metres, Light)? nextToday(num metres, DateTime day, int goal, Set<String> seen) {
+  for (final (m, l) in pathFor(day, goal, seen)) {
     if (metres < m) return (m - metres, l);
   }
   return null;
 }
 
 /// Where on [day]'s path [l] was found, in metres (null if it isn't on it).
-int? foundAt(Light l, DateTime day) => pathFor(day).where((e) => e.$2.id == l.id).firstOrNull?.$1;
+int? foundAt(Light l, DateTime day, int goal, Set<String> seen) =>
+    pathFor(day, goal, seen).where((e) => e.$2.id == l.id).firstOrNull?.$1;
 
 /// The long-path lights found by [km] in total.
 List<Light> foundLong(double km) => [
@@ -161,11 +290,11 @@ String preciseDistance(num metres, {String m = 'm', String km = 'km'}) {
   return k >= 10 ? '${k.toStringAsFixed(1)} $km' : '${k.toStringAsFixed(2)} $km';
 }
 
-/// "650 m", "1.4 km", "12 km".
+/// "650 m", "1.4 km", "12.4 km", "120 km".
 String distanceText(num metres, {String m = 'm', String km = 'km'}) {
   if (metres < 1000) return '${(metres / 10).round() * 10} $m';
   final k = metres / 1000;
-  final shown = k >= 10 ? '${k.round()}' : '${(k * 10).round() / 10}'.replaceAll(RegExp(r'\.0$'), '');
+  final shown = k >= 100 ? '${k.round()}' : '${(k * 10).round() / 10}'.replaceAll(RegExp(r'\.0$'), '');
   return '$shown $km';
 }
 
@@ -179,8 +308,8 @@ int strideFor(int heightCm) => (heightCm * 0.415).round();
 /// are in the language files (newWay0 … newWay11).
 const newWayCount = 12;
 
-/// No weather is a reason to stay in. What to wear for each is in the language files.
-enum Weather { rain, cold, heat, dark, grey }
-
 /// The smallest goal, for a hard day: just step outside.
 const hardDayMetres = 200;
+
+/// No weather is a reason to stay in. What to wear for each is in the language files.
+enum Weather { rain, cold, heat, dark, grey }

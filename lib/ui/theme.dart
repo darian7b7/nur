@@ -1,10 +1,17 @@
 // Nūr's look: deep night blue and warm dawn gold, soft glass over the sky, 16 px corners.
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'sky.dart';
+
 const gold = Color(0xFFE8B95A);
 const night = Color(0xFF0E1430);
+
+/// Words on the night (in sheets and on the dark sky).
+const cream = Color(0xFFF4F1EA);
+
+/// Light buttons on the night sky.
+const sand = Color(0xFFF4E6C4);
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -25,7 +32,13 @@ ThemeData buildTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 58),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(29)),
-        textStyle: const TextStyle(fontFamily: 'Roboto', fontFamilyFallback: ['NotoSansArabic'], fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+        textStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontFamilyFallback: ['NotoSansArabic'],
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -37,15 +50,28 @@ ThemeData buildTheme(Brightness brightness) {
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: scheme.surface,
       showDragHandle: true,
+      dragHandleColor: gold.withValues(alpha: 0.6),
+      dragHandleSize: const Size(56, 6),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: FadeForwardsPageTransitionsBuilder()}),
   );
 }
 
-/// Frosted glass over the sky: light at night, brighter by day.
+/// A filled button over the sky at [progress]: light at night, night-blue by day.
+ButtonStyle skyButtonStyle(double progress) =>
+    FilledButton.styleFrom(backgroundColor: progress < 0.6 ? sand : night, foregroundColor: progress < 0.6 ? night : sand);
+
+/// Glass over the sky: tinted from the sky behind it, light at night, brighter by day.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.progress, required this.child, this.padding = const EdgeInsets.all(18), this.radius = 24, this.onTap});
+  const Glass({
+    super.key,
+    required this.progress,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.radius = 24,
+    this.onTap,
+  });
 
   final double progress;
   final Widget child;
@@ -53,25 +79,31 @@ class Glass extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
 
+  /// Tinted from the sky behind it rather than blurring it: no live blur, so nothing behind the card
+  /// shifts or flickers while the page scrolls or the sky changes.
   @override
   Widget build(BuildContext context) {
     final day = ((progress - 0.5) / 0.3).clamp(0.0, 1.0);
     final r = BorderRadius.circular(radius);
-    return ClipRRect(
-      borderRadius: r,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Material(
-          color: Color.lerp(Colors.white.withValues(alpha: 0.09), Colors.white.withValues(alpha: 0.5), day),
-          shape: RoundedRectangleBorder(
-            borderRadius: r,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.22 + 0.2 * day)),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: r,
-            child: Padding(padding: padding, child: child),
-          ),
+    final (top, mid, _) = skyColors(progress);
+    final base = Color.alphaBlend(Colors.white.withValues(alpha: 0.1 + 0.45 * day), Color.lerp(top, mid, 0.5)!).withValues(alpha: 0.92);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22 + 0.2 * day)),
+        borderRadius: r,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.alphaBlend(Colors.white.withValues(alpha: 0.06), base), base],
+        ),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(borderRadius: r),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: r,
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -117,4 +149,27 @@ class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// A choice in a sheet (language, daily light, reminder time): gold when chosen.
+Widget sheetChip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+  label: Text(label),
+  selected: selected,
+  onSelected: (_) => onTap(),
+  selectedColor: gold,
+  labelStyle: TextStyle(color: selected ? night : cream, fontWeight: FontWeight.w600),
+  backgroundColor: Colors.white.withValues(alpha: 0.08),
+  side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+  showCheckmark: false,
+);
+
+/// A card in a sheet (Settings and what opens from it): faint on the night, 18 px corners.
+class SheetCard extends StatelessWidget {
+  const SheetCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Material(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(18), child: child);
 }

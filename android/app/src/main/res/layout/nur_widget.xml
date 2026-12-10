@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/nur_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/nur_widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:src="@drawable/nur_widget_tintable_bg"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <TextView
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#B3F4F1EA"
+            android:ellipsize="end"
+            android:id="@+id/nur_widget_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.12" />
+
+        <TextView
+            android:textSize="32sp"
+            android:textStyle="bold"
+            android:textColor="#FFF4F1EA"
+            android:ellipsize="end"
+            android:id="@+id/nur_widget_distance"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:maxLines="1"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:textSize="14sp"
+            android:textColor="#B3F4F1EA"
+            android:ellipsize="end"
+            android:id="@+id/nur_widget_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:maxLines="1"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+</FrameLayout>

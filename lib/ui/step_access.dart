@@ -18,6 +18,7 @@ class StepAccess extends StatefulWidget {
 
 class _StepAccessState extends State<StepAccess> {
   var _busy = false;
+  var _helpOpen = false;
 
   Future<void> _run(Future<void> Function() f) async {
     setState(() => _busy = true);
@@ -42,7 +43,7 @@ class _StepAccessState extends State<StepAccess> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 22, color: on ? widget.accent : widget.muted),
+            child: Icon(on ? Icons.check_circle_rounded : Icons.radio_button_off_rounded, size: 22, color: on ? widget.accent : widget.muted),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -92,6 +93,50 @@ class _StepAccessState extends State<StepAccess> {
           offText: context.l.healthConnectOff,
           button: context.l.connectHealthConnect,
           onTap: () => _run(store.connectSteps),
+        ),
+        // Phones that stop the step sensor with the screen off: what to change.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(34, 6, 2, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () => setState(() => _helpOpen = !_helpOpen),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.help_outline_rounded, size: 16, color: widget.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          context.l.stepsLowTitle,
+                          style: TextStyle(color: widget.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: _helpOpen ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: widget.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              AnimatedCrossFade(
+                // Full width while closed: only the height changes, so it opens downwards (no strip
+                // widening from the middle).
+                firstChild: const SizedBox(width: double.infinity),
+                secondChild: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 0, 8),
+                  child: Text(context.l.stepsLowHelp, style: TextStyle(color: widget.muted, fontSize: 13, height: 1.4)),
+                ),
+                crossFadeState: _helpOpen ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 180),
+              ),
+            ],
+          ),
         ),
       ],
     );

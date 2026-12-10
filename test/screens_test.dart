@@ -12,12 +12,12 @@ import 'package:nur/main.dart';
 import 'package:nur/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'nur_test.dart' show loadTestContent, FakeSteps, settle;
+import 'nur_test.dart' show loadTestContent, FakeSteps, settle, FakeHomeScreenWidget, FakeLocation;
 
 const out = String.fromEnvironment('SHOTS');
 
 Future<void> loadFonts() async {
-  final dir = '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/material_fonts';
+  final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts'; // wherever Flutter is
   final roboto = FontLoader('Roboto');
   for (final w in ['Regular', 'Medium', 'Bold', 'Black', 'Light', 'Thin']) {
     roboto.addFont(Future.value(ByteData.sublistView(File('$dir/Roboto-$w.ttf').readAsBytesSync())));
@@ -55,7 +55,7 @@ void main() {
     addTearDown(tester.view.reset);
     final steps = FakeSteps();
     SharedPreferences.setMockInitialValues({});
-    final store = await Store.load(steps: steps);
+    final store = await Store.load(steps: steps, homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
     await tester.pumpWidget(
       RepaintBoundary(
         key: const Key('shot'),

@@ -16,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
-  loadContent(await rootBundle.loadString(contentAsset)); // the verses and hadith
+  loadContent(await rootBundle.loadString('assets/content/content.json')); // the verses and hadith
   final reminder = LocalReminder();
   try {
     await initLocalTimezone();
@@ -117,6 +117,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
       _store.startLive();
+      _store.checkAccess();
+      _store.refreshWidgets(); // the day or the prayer may have changed while Nūr was away
+      _store.refreshPlaceState(); // home or out, for the steps taken meanwhile
     } else if (s == AppLifecycleState.paused) {
       _store.stopLive();
     }

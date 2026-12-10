@@ -1,5 +1,5 @@
 // Where steps come from: today's total from Health Connect (what the phone already counts, no battery
-// cost), and live steps during a walk from the phone's step sensor. A fake in tests.
+// cost), and live steps from the phone's step sensor while Nūr is open. A fake in tests.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -7,17 +7,16 @@ import 'package:health/health.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-enum StepSource {
-  /// Health Connect gives today's steps, also from walks without Nūr.
-  connected,
-
-  /// No Health Connect: only walks started in Nūr count.
-  walksOnly,
-}
-
 abstract class Steps {
   /// Today's steps so far from Health Connect, or null when they can't be read.
   Future<int?> today();
+
+  /// The steps of a whole past [day] from Health Connect, or null.
+  Future<int?> stepsOn(DateTime day);
+
+  /// Health Connect's step records between [start] and [end] (from, to, steps): when the steps were
+  /// taken, to tell a walk from moving around the house. Null when they can't be read.
+  Future<List<(DateTime, DateTime, int)>?> stepRecords(DateTime start, DateTime end);
 
   /// Whether the phone's step counter may be used (Android: "Physical activity"). Without it Nūr can't
   /// count at all.
@@ -48,14 +47,38 @@ class PhoneSteps implements Steps {
   }
 
   @override
-  Future<int?> today() async {
+  Future<int?> today() {
+    final now = DateTime.now();
+    return _total(DateTime(now.year, now.month, now.day), now, 'Steps');
+  }
+
+  @override
+  Future<int?> stepsOn(DateTime day) =>
+      _total(DateTime(day.year, day.month, day.day), DateTime(day.year, day.month, day.day + 1), 'Steps for $day');
+
+  Future<int?> _total(DateTime start, DateTime end, String what) async {
     try {
       await _configure();
       if (!await connected()) return null;
-      final now = DateTime.now();
-      return await _health.getTotalStepsInInterval(DateTime(now.year, now.month, now.day), now);
+      return await _health.getTotalStepsInInterval(start, end);
     } catch (e) {
-      debugPrint('Steps unavailable: $e');
+      debugPrint('$what unavailable: $e');
+      return null;
+    }
+  }
+
+  @override
+  Future<List<(DateTime, DateTime, int)>?> stepRecords(DateTime start, DateTime end) async {
+    try {
+      await _configure();
+      if (!await connected()) return null;
+      final points = await _health.getHealthDataFromTypes(types: [HealthDataType.STEPS], startTime: start, endTime: end);
+      return [
+        for (final p in points)
+          if (p.value case final NumericHealthValue v) (p.dateFrom, p.dateTo, v.numericValue.round()),
+      ];
+    } catch (e) {
+      debugPrint('Step records unavailable: $e');
       return null;
     }
   }

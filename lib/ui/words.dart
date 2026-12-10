@@ -7,8 +7,8 @@ import '../l10n/app_localizations.dart';
 extension Words on BuildContext {
   L get l => L.of(this);
 
-  /// 'ar' or 'en': which text of a verse or hadith to show.
-  String get lang => Localizations.localeOf(this).languageCode == 'ar' ? 'ar' : 'en';
+  /// 'en', 'ar', 'de' or 'ru': which text of a verse or hadith to show.
+  String get lang => Localizations.localeOf(this).languageCode;
 
   /// "650 m", "1.4 km" ("650 م", "1.4 كم").
   String dist(num metres) => distanceText(metres, m: l.unitM, km: l.unitKm);

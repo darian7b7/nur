@@ -254,7 +254,7 @@ class LAr extends L {
 
   @override
   String get onlyStepCount =>
-      'عدد الخطوات فقط. لا موقع، ولا استنزاف للبطارية، ولا شيء يغادر هاتفك.';
+      'عدد خطواتك فقط، ولا شيء يغادر هاتفك. الموقع اختياري.';
 
   @override
   String get start => 'لنبدأ';
@@ -298,7 +298,7 @@ class LAr extends L {
   String get languagePhone => 'لغة الهاتف';
 
   @override
-  String get dailyLightNote => 'يكتمل النور حين تبلغه، وكل خطوة تُضيء السماء.';
+  String get dailyLightNote => 'يكتمل النور حين تبلغه، وكل خطوة تقرّبك منه.';
 
   @override
   String get yourHeight => 'طولك';
@@ -342,7 +342,7 @@ class LAr extends L {
 
   @override
   String reminderPassed(String time) {
-    return 'التالي: غدًا نحو الساعة $time، فقد مضى هذا الوقت اليوم.';
+    return 'التالي: غدًا نحو الساعة $time.';
   }
 
   @override
@@ -351,20 +351,11 @@ class LAr extends L {
   }
 
   @override
-  String get moreFromUs => 'المزيد منّا';
-
-  @override
-  String get sakinaLine => 'آيات من القرآن لما تشعر به';
-
-  @override
-  String get majlisLine => 'مسابقة في القرآن والسنة';
-
-  @override
   String get yourData => 'بياناتك';
 
   @override
   String get dataNote =>
-      'كل شيء يبقى على هذا الهاتف. لا يقرأ نور إلا عدد خطواتك: لا موقع، ولا حساب.';
+      'كل شيء يبقى على هذا الهاتف. لا يقرأ نور إلا عدد خطواتك — وإن اخترت، موقعك التقريبي لمواقيت الصلاة واتجاه القبلة، محفوظًا كمكان حالي واحد. لا حساب أبدًا.';
 
   @override
   String get privacyPolicy => 'سياسة الخصوصية';
@@ -431,22 +422,6 @@ class LAr extends L {
   String get fromSunnah => 'من السنة';
 
   @override
-  String get translationQuran => 'ترجمة المعنى (Saheeh International).';
-
-  @override
-  String get translationSunnah => 'ترجمة المعنى (sunnah.com).';
-
-  @override
-  String readQuran(String site) {
-    return 'اقرأ الآية على $site';
-  }
-
-  @override
-  String readSunnah(String site) {
-    return 'اقرأ الحديث ودرجته على $site';
-  }
-
-  @override
   String couldNotOpen(String site) {
     return 'تعذّر فتح $site.';
   }
@@ -473,4 +448,334 @@ class LAr extends L {
 
   @override
   String get reminder6 => '«إن لجسدك عليك حقًّا». دقيقتان في الخارج؟';
+
+  @override
+  String get prayerWidgetOnHome => 'الودجت على الشاشة الرئيسية';
+
+  @override
+  String get prayerWidgetAdd => 'أضف ودجت أوقات الصلاة';
+
+  @override
+  String get prayerWidgetAdded => 'ودجت أوقات الصلاة مُضاف بالفعل.';
+
+  @override
+  String get prayerWidgetAddHint =>
+      'بضغطة واحدة يظهر ودجت أوقات الصلاة على شاشتك الرئيسية.';
+
+  @override
+  String get prayerWidgetPinManually =>
+      'اضغط مطولًا على الشاشة الرئيسية، ثم على «الودجات»، ثم اختر Nūr.';
+
+  @override
+  String get prayerFajr => 'الفجر';
+
+  @override
+  String get prayerDhuhr => 'الظهر';
+
+  @override
+  String get prayerJumuah => 'الجمعة';
+
+  @override
+  String get prayerAsr => 'العصر';
+
+  @override
+  String get prayerMaghrib => 'المغرب';
+
+  @override
+  String get prayerIsha => 'العشاء';
+
+  @override
+  String get prayerNext => 'الصلاة القادمة';
+
+  @override
+  String get prayerNow => 'الآن';
+
+  @override
+  String get prayerCountdown => 'خلال %s';
+
+  @override
+  String get prayerWidgetOff => 'فعّل مواقيت الصلاة في إعدادات نور لتراها هنا.';
+
+  @override
+  String get qibla => 'القبلة';
+
+  @override
+  String get qiblaTurn => 'استدر حتى يشير السهم إلى الأعلى مباشرة.';
+
+  @override
+  String get qiblaNoCompass =>
+      'لا يحتوي هذا الهاتف على حساس بوصلة، فلا يمكن لنور تحديد الاتجاه من هنا.';
+
+  @override
+  String get updateLocation => 'تحديث الموقع';
+
+  @override
+  String get locationFailed => 'تعذّر تحديد موقعك الآن. حاول مرة أخرى.';
+
+  @override
+  String get locationTitle => 'الموقع';
+
+  @override
+  String get locationAllowed =>
+      'مسموح بها. يمكنك إيقافها في أي وقت من إعدادات هاتفك.';
+
+  @override
+  String get locationOff =>
+      'متوقف. يواصل نور استخدام آخر مكان قرأه لمواقيت الصلاة والقبلة. اسمح بالموقع من جديد لتحديثه بعد انتقالك.';
+
+  @override
+  String get locationWhy =>
+      'موقعك التقريبي، لمواقيت الصلاة أدناه والقبلة وتذكير الظهر فقط. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. متوقف إلا أن تسمح به هنا.';
+
+  @override
+  String get locationWhyQibla =>
+      'موقعك التقريبي، لاتجاه القبلة ومواقيت الصلاة. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. متوقف إلا أن تسمح به هنا.';
+
+  @override
+  String get allowLocation => 'السماح بالموقع';
+
+  @override
+  String get forgetPlace => 'انسَ هذا المكان';
+
+  @override
+  String qiblaInfo(int degrees, String distance) {
+    return '$degrees° من الشمال الحقيقي · $distance إلى الكعبة';
+  }
+
+  @override
+  String get shapeYourNur => 'اضبط نور كما يناسبك';
+
+  @override
+  String get shapeBody =>
+      'نور يرافق الجميع. فعّل ما يلائم يومك — كلّ هذا موجود في الإعدادات أيضًا، ويمكنك تغييره لاحقًا.';
+
+  @override
+  String get prayerTimes => 'مواقيت الصلاة';
+
+  @override
+  String get prayerTimesNote =>
+      'محسوبة من موقعك، لا مُنزَّلة: على طريقة الشافعي المعتادة لحساب العصر. ليست بديلًا عن توقيت موثّق في بلدك.';
+
+  @override
+  String get prayerLocationNote =>
+      'تستخدم ميزات الصلاة موقعك التقريبي. لا شيء يغادر الهاتف، ويتوقّف استخدامه بمجرّد إيقافها.';
+
+  @override
+  String get skip => 'تخطّي';
+
+  @override
+  String get stepsLowTitle => 'خطوات اليوم تبدو قليلة؟';
+
+  @override
+  String get stepsLowHelp =>
+      'إذا بدت خطوات اليوم قليلة بعد مشي ونور مغلق: بعض الهواتف (Oppo وXiaomi وHuawei وHonor) تُوقف مستشعر الخطوات بمجرد إطفاء الشاشة. في إعدادات الهاتف ← البطارية، اسمح لنور بالعمل في الخلفية، وأوقف أي قاعدة «توفير طاقة» أو «وضع السكون» عنه. تثبيت Health Connect من Play Store يساعد أيضًا.';
+
+  @override
+  String get moreGoal => 'أكثر…';
+
+  @override
+  String get showPrayerTimes => 'إظهار مواقيت الصلاة اليوم';
+
+  @override
+  String get prayerSunrise => 'الشروق';
+
+  @override
+  String get angelsNote =>
+      'الفجر والعصر أيضًا، كما جاء في الحديث، وقت تعاقب ملائكة الليل وملائكة النهار (صحيح مسلم ٦٣٢).';
+
+  @override
+  String ishraqLine(String from, String to) {
+    return 'بعد الفجر إلى طلوع الشمس ($from–$to): اجلس في الذكر، ثم صلِّ ركعتين — ففي الحديث: أجر حجة وعمرة تامتين (جامع الترمذي ٥٨٦، حسن).';
+  }
+
+  @override
+  String get showHijriDate => 'إظهار التاريخ الهجري اليوم';
+
+  @override
+  String get hijriNote =>
+      'التقويم الهجري المحسوب (المدني). قد يختلف بيوم عن إعلان رؤية الهلال في مسجدك — هذا طبيعي، ولا يعني خطأ هنا.';
+
+  @override
+  String get showIshraq => 'إظهار تنبيه الإشراق';
+
+  @override
+  String get ishraqNote =>
+      'سطر صغير تحت أوقات الصلاة: ابقَ جالسًا في الذكر بعد الفجر حتى طلوع الشمس، ثم صلِّ ركعتين.';
+
+  @override
+  String get widgetAppearance => 'مظهر الودجت';
+
+  @override
+  String get widgetBackground => 'الخلفية';
+
+  @override
+  String get widgetPanel => 'اللوحة';
+
+  @override
+  String get themeNight => 'ليلي';
+
+  @override
+  String get themeAmber => 'كهرماني';
+
+  @override
+  String get themeSage => 'مريمية';
+
+  @override
+  String get themePlain => 'بسيط';
+
+  @override
+  String get nextPrayerCaps => 'الصلاة القادمة';
+
+  @override
+  String get onlyOutdoor => 'احتساب التمشية في الخارج فقط';
+
+  @override
+  String get onlyOutdoorNote =>
+      'عندما تكون في مكان حدّدته، لا يزال نور يحصي خطواتك ولكنه لا يحتسبها ضمن تمشية اليوم. تبقى أماكنك وبيانات مشيك على هذا الهاتف ويمكن حذفها في أي وقت.';
+
+  @override
+  String get placesNote =>
+      'ما يصل إلى ثلاثة أماكن. الخطوات في هذه الأماكن تُحتسب ضمن مجموعك، لكن ليس ضمن نور اليوم.';
+
+  @override
+  String get addThisPlace => 'إضافة هذا المكان';
+
+  @override
+  String get saveUsualPlace => 'حفظه كمكان معتاد؟';
+
+  @override
+  String get placeName => 'الاسم';
+
+  @override
+  String get placeRadius => 'النطاق';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String get delete => 'حذف';
+
+  @override
+  String get yourUsualPlaces => 'أماكنك المعتادة';
+
+  @override
+  String get maxPlaces => 'الحد الأقصى 3 أماكن. احذف واحدًا لإضافة آخر.';
+
+  @override
+  String get placesNeedLocation =>
+      'يحتاج نور إلى إذن الموقع لتثبيت الأماكن المعتادة.';
+
+  @override
+  String get needPrecise =>
+      'تحتاج هذه الميزة إلى الموقع الدقيق — الموقع التقريبي غير كافٍ للتمييز بين أماكنك. اضغط فتح الإعدادات ثم اختر «دقيق» لموقع نور.';
+
+  @override
+  String get fixedTime => 'وقت ثابت';
+
+  @override
+  String get afterDhuhr => 'بعد الظهر';
+
+  @override
+  String get helpAndContact => 'المساعدة والتواصل';
+
+  @override
+  String get helpNote =>
+      'سؤال أو فكرة أو شيء لا يعمل؟ راسلنا، فكل رسالة تُقرأ.';
+
+  @override
+  String get visitWebsite => 'زيارة الموقع';
+
+  @override
+  String get contactSupport => 'التواصل مع الدعم';
+
+  @override
+  String get aboutNur => 'عن نور';
+
+  @override
+  String get aboutNote =>
+      'نور مجاني، بلا إعلانات وبلا حساب. لا تسجيلَ ولا دفعَ شيء.';
+
+  @override
+  String get tooltipQibla => 'اتجاه القبلة';
+
+  @override
+  String get aSign => 'آية';
+
+  @override
+  String get alongTheHours => 'في ساعات اليوم';
+
+  @override
+  String waitingHours(String count) {
+    return '$count أخرى تنتظر مشيك عند الفجر وفي الضحى وقبل الغروب وعند المغرب وفي الليل.';
+  }
+
+  @override
+  String get daysWalkedThisMonth => 'أيام خرجت فيها هذا الشهر';
+
+  @override
+  String get bestDay => 'أفضل يوم';
+
+  @override
+  String get bestWeek => 'أفضل أسبوع';
+
+  @override
+  String beingCounted(String amount) {
+    return 'جارٍ احتساب $amount…';
+  }
+
+  @override
+  String get countingAnyway => 'العدّ جارٍ على أي حال';
+
+  @override
+  String get placesHint => 'ثبّت مكانًا لتمييز خطوات البيت من التمشية';
+
+  @override
+  String askOutside(String amount) {
+    return '$amount بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
+  }
+
+  @override
+  String get yesOutside => 'نعم، في الخارج';
+
+  @override
+  String get noAtHome => 'لا، في البيت';
+
+  @override
+  String get countingFromNow =>
+      'يبدأ العدّ من الآن. اربط Health Connect لتُحتسب خطواتك السابقة اليوم أيضًا.';
+
+  @override
+  String readOwnOn(String site) {
+    return 'اقرأ على $site';
+  }
+
+  @override
+  String readEnglishOn(String site) {
+    return 'اقرأ على $site';
+  }
+
+  @override
+  String get noteQuran => 'ترجمة المعنى (Saheeh International).';
+
+  @override
+  String get noteSunnah => 'ترجمة المعنى (sunnah.com).';
+
+  @override
+  String get noteSunnahEnglish => 'ترجمة المعنى (sunnah.com).';
+
+  @override
+  String get noteGermanDraft =>
+      'ترجمة ألمانية: مسوّدة. الترجمة الرسمية من hadeethenc.com تأتي في تحديث لاحق.';
+
+  @override
+  String get noteRussian =>
+      'ملاحظة للقراء بالروسية: الترجمة الروسية ضمن التطبيق. اضغط لفتح الأصل مع العربية وحكم الحديث على sunnah.com.';
+
+  @override
+  String lastThird(String fajr) {
+    return 'إنه الثلث الأخير من الليل، حتى $fajr — يراه كثيرون أقرب وقت لإجابة الدعاء (صحيح مسلم ٧٥٨).';
+  }
 }

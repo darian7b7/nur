@@ -10,7 +10,7 @@ import 'package:nur/main.dart';
 import 'package:nur/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'nur_test.dart' show loadTestContent, FakeSteps, settle;
+import 'nur_test.dart' show loadTestContent, FakeSteps, settle, FakeHomeScreenWidget, FakeLocation;
 import 'screens_test.dart' show loadFonts;
 
 const out = String.fromEnvironment('SHOTS');
@@ -40,7 +40,7 @@ void main() {
     addTearDown(tester.view.reset);
     final steps = FakeSteps()..isConnected = true;
     SharedPreferences.setMockInitialValues({});
-    final store = await Store.load(steps: steps);
+    final store = await Store.load(steps: steps, homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
     store.setTodaySteps(0);
     await tester.pumpWidget(
       RepaintBoundary(

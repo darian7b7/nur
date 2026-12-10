@@ -5,6 +5,7 @@ val keyProperties = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+val hasUploadKey = keyProperties.getProperty("storeFile")?.let { file(it).exists() } == true
 
 plugins {
     id("com.android.application")
@@ -47,11 +48,32 @@ android {
         }
     }
 
+    // Two apps that can sit side by side on one phone: the real Nūr, and Nūr Dev to try changes
+    // against it. `flutter build apk` builds prod (default-flavor in pubspec.yaml);
+    // `flutter build apk --flavor dev` builds Nūr Dev.
+    flavorDimensions += "app"
+    productFlavors {
+        create("prod") {
+            dimension = "app"
+            manifestPlaceholders["appLabel"] = "Nūr"
+            // Signed with the upload key; Google Play re-signs with the app signing key it keeps.
+            // Without the key (another computer), fall back to debug so builds still work locally.
+            signingConfig = if (hasUploadKey) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
+        }
+        create("dev") {
+            dimension = "app"
+            applicationId = "dev.darian.nur"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Nūr Dev"
+            // Only ever installed by hand next to the real app: the debug key is enough.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with the upload key; Google Play re-signs with the app signing key it keeps.
-            // Without key.properties (another computer), fall back to debug so builds still work locally.
-            signingConfig = if (keyProperties.isEmpty) signingConfigs.getByName("debug") else signingConfigs.getByName("upload")
+            // Signing is set per flavor above.
+            signingConfig = null
         }
     }
 }

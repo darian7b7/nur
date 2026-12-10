@@ -7,9 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/light.dart';
+import '../core/sun_times.dart';
+import '../places.dart';
 import '../store.dart';
 import 'collection.dart';
+import 'diagnostics.dart';
 import 'light_card.dart';
+import 'places_ui.dart';
+import 'qibla.dart';
 import 'settings.dart';
 import 'sky.dart';
 import 'theme.dart';
@@ -83,11 +88,14 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final target = store.progress;
-    final m = store.todayMetres;
+    final m = store.shownMetres; // held while new metres are being counted
     final now = DateTime.now();
-    final found = foundToday(m, now);
-    final next = nextToday(m, now);
+    final found = foundToday(m, now, store.goal, store.seenBefore);
+    final next = nextToday(m, now, store.goal, store.seenBefore);
     final hard = store.isHardDay;
+    // The last third of the night, until Fajr: its card instead of the light.
+    final third = store.lat == null || store.lng == null ? null : lastThirdOfNightFor(now, store.lat!, store.lng!);
+    final inLastThird = third != null && !now.isBefore(third.$1) && now.isBefore(third.$2);
     final l = context.l;
 
     final Light card;
@@ -97,9 +105,9 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
       cardLabel = l.cardHardDay;
     } else if (found.isNotEmpty) {
       card = found.last;
-      cardLabel = l.cardFoundAt(context.dist(foundAt(found.last, now) ?? 0));
+      cardLabel = l.cardFoundAt(context.dist(foundAt(found.last, now, store.goal, store.seenBefore) ?? 0));
     } else {
-      card = dawn;
+      card = beforeFirstStep(now, store.todaySunTimes); // dawn's light in the morning, else why we walk
       cardLabel = l.cardBeforeFirstStep;
     }
 
@@ -107,6 +115,9 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
       backgroundColor: night,
       body: Sky(
         progress: target,
+        lat: store.lat,
+        lng: store.lng,
+        realTime: true,
         builder: (context, p) {
           final ink = inkOn(p), muted = mutedOn(p);
           return SafeArea(
@@ -132,6 +143,11 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                   ),
                                   const Spacer(),
                                   IconButton(
+                                    tooltip: l.tooltipQibla,
+                                    onPressed: () => openQibla(context),
+                                    icon: Icon(Icons.explore_outlined, color: ink),
+                                  ),
+                                  IconButton(
                                     tooltip: l.tooltipCollection,
                                     onPressed: () => openCollection(context),
                                     icon: Icon(Icons.auto_awesome_outlined, color: ink),
@@ -149,33 +165,71 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                 child: Column(
                                   children: [
                                     Text(
-                                      hard ? l.hardDayHeading : (p >= 1 ? l.fullLightToday : l.todaysLight),
+                                      hard ? l.hardDayHeading : (target >= 1 ? l.fullLightToday : l.todaysLight),
                                       textAlign: TextAlign.center,
                                       style: TextStyle(color: muted, fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700),
                                     ),
                                     const SizedBox(height: 6),
-                                    FittedBox(
-                                      child: Text(
-                                        context.dist(m),
-                                        style: TextStyle(
-                                          color: ink,
-                                          fontSize: 64,
-                                          fontWeight: FontWeight.w200,
-                                          letterSpacing: -1,
-                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                    // Hold the distance: Diagnostics (for testing).
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onLongPress: () => showDiagnostics(context),
+                                      child: FittedBox(
+                                        child: Text(
+                                          context.dist(m),
+                                          style: TextStyle(
+                                            color: ink,
+                                            fontSize: 64,
+                                            fontWeight: FontWeight.w200,
+                                            letterSpacing: -1,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
                                         ),
                                       ),
                                     ),
                                     Text(l.ofGoal(context.dist(store.todayGoal)), style: TextStyle(color: muted, fontSize: 16)),
+                                    if (store.counterOk == true && !store.connected && m == 0) ...[
+                                      const SizedBox(height: 4),
+                                      _CountingFromNow(progress: p),
+                                    ],
+                                    if (store.placeFilterLive || store.showingJustAdded || store.showPlacesHint) ...[
+                                      const SizedBox(height: 4),
+                                      _PlaceStatus(progress: p),
+                                    ],
                                   ],
                                 ),
                               ),
                               SizedBox(height: (box.maxHeight - 600).clamp(24.0, 260.0)), // the sun and the path show here; shorter screens give way
                               FadeIn(
                                 delay: const Duration(milliseconds: 300),
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 800),
-                                  child: LightCard(key: ValueKey(card.id), light: card, progress: p, label: cardLabel),
+                                child: AnimatedSize(
+                                  duration: const Duration(milliseconds: 500),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topCenter,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 800),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    child: inLastThird
+                                        ? Glass(
+                                            key: const ValueKey('lastThird'),
+                                            progress: p,
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                const Icon(Icons.auto_awesome_rounded, size: 18, color: gold),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Text(
+                                                    l.lastThird(hhmm(third.$2)),
+                                                    style: TextStyle(color: ink, fontSize: 17, height: 1.45),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        : LightCard(key: ValueKey(card.id), light: card, progress: p, label: cardLabel),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 10),
@@ -215,12 +269,9 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                       width: double.infinity,
                                       child: FilledButton.icon(
                                         onPressed: _go,
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: p < 0.6 ? const Color(0xFFF4E6C4) : night,
-                                          foregroundColor: p < 0.6 ? night : const Color(0xFFF4E6C4),
-                                        ),
+                                        style: skyButtonStyle(p),
                                         icon: const Icon(Icons.wb_twilight_rounded),
-                                        label: Text(p >= 1 ? l.walkMore : l.goOut),
+                                        label: Text(target >= 1 ? l.walkMore : l.goOut),
                                       ),
                                     ),
                                     const SizedBox(height: 12),
@@ -347,7 +398,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFFF4F1EA);
+    const ink = cream;
     final l = context.l;
     return SafeArea(
       child: SingleChildScrollView(
@@ -397,7 +448,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => widget.onGo(_w),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF4E6C4), foregroundColor: night),
+                style: skyButtonStyle(0),
                 child: Text(_w == Weather.rain ? l.goOutInRain : l.goOutAnyway),
               ),
             ),
@@ -450,6 +501,165 @@ class _StepsOff extends StatelessWidget {
             child: Text(context.l.turnOn),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Under the distance, without Health Connect: only steps from now on count; a tap connects it.
+class _CountingFromNow extends StatelessWidget {
+  const _CountingFromNow({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: StoreScope.of(context).connectSteps,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Text(
+        context.l.countingFromNow,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.3),
+      ),
+    ),
+  );
+}
+
+/// Under the distance: the metres being counted, the question about steps while Nūr was closed, the
+/// hint to pin a place, or "Counting anyway". A tap opens what counts here (with the outdoor filter).
+class _PlaceStatus extends StatelessWidget {
+  const _PlaceStatus({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final l = context.l;
+    final String? text;
+    if (store.countingLineUp) {
+      text = l.beingCounted(context.distExact(store.countingMetres));
+    } else if (store.askSteps > 0) {
+      return _askOutside(context, store);
+    } else if (store.showPlacesHint) {
+      return _placesHint(context, store);
+    } else {
+      text = store.placeFilterLive && store.countAnyway ? l.countingAnyway : null;
+    }
+    if (text == null) return const SizedBox.shrink();
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: store.placeFilterLive ? () => _open(context) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35)),
+      ),
+    );
+  }
+
+  Widget _askOutside(BuildContext context, Store store) {
+    final l = context.l;
+    final muted = mutedOn(progress);
+    final ink = inkOn(progress);
+    Widget answer(String text, bool outside) => TextButton(
+      style: TextButton.styleFrom(foregroundColor: ink, visualDensity: const VisualDensity(horizontal: -2, vertical: -2)),
+      onPressed: () => store.answerAsk(outside),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            l.askOutside(context.distExact(metresFor(store.askSteps, store.strideCm))),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontSize: 13, height: 1.35),
+          ),
+        ),
+        Row(mainAxisSize: MainAxisSize.min, children: [answer(l.yesOutside, true), answer(l.noAtHome, false)]),
+      ],
+    );
+  }
+
+  Widget _placesHint(BuildContext context, Store store) {
+    final muted = mutedOn(progress);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              store.placesHintDone();
+              showSettings(context, anchor: SettingsAnchor.places);
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              child: Text(
+                context.l.placesHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 13, height: 1.35, decoration: TextDecoration.underline, decorationColor: muted),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+          icon: Icon(Icons.close_rounded, size: 16, color: muted),
+          onPressed: store.placesHintDone,
+        ),
+      ],
+    );
+  }
+
+  /// What counts here: "Counting anyway", pinning this place, and your usual places in Settings.
+  void _open(BuildContext context) {
+    final store = StoreScope.of(context);
+    final l = context.l;
+    const ink = cream;
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: night,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                value: store.countAnyway,
+                activeThumbColor: gold,
+                title: Text(l.countingAnyway, style: const TextStyle(color: ink, fontWeight: FontWeight.w600)),
+                onChanged: (v) {
+                  store.setCountAnyway(v);
+                  Navigator.of(sheet).pop();
+                },
+              ),
+              if (store.places.all.length < Places.max)
+                ListTile(
+                  leading: const Icon(Icons.add_location_alt_outlined, color: gold),
+                  title: Text(l.addThisPlace, style: const TextStyle(color: ink)),
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    showPinPlaceSheet(context);
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.tune_rounded, color: gold),
+                title: Text(l.yourUsualPlaces, style: const TextStyle(color: ink)),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  showSettings(context, anchor: SettingsAnchor.places);
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

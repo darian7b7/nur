@@ -1,4 +1,5 @@
-// A walk: the sky brightens with every step, and the light along the way appears as you reach it.
+// A walk: the hills and the path light up with every step, and the light along the way appears as you
+// reach it.
 // The phone can go in your pocket: steps keep counting, and the light waits for you when you look.
 import 'dart:async';
 
@@ -45,6 +46,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
       _before = _store.onFound;
       _store.onFound = (fresh) => _found(fresh.last); // light found on the walk shows here
       _store.addListener(_onSteps);
+      _store.setWalkMode(true); // every step on a walk is outside
       _store.startLive();
       _onSteps();
     });
@@ -71,6 +73,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
   void dispose() {
     _ticker.dispose();
     _store.removeListener(_onSteps);
+    _store.setWalkMode(false);
     if (_store.onFound != null && _before != _store.onFound) _store.onFound = _before;
     _hideFound?.cancel();
     super.dispose();
@@ -101,7 +104,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
     StoreScope.of(context); // follow the steps
     final noSensor = !_store.liveWorks;
     final mins = _elapsed.inMinutes, secs = _elapsed.inSeconds % 60;
-    final next = nextToday(_store.todayMetres, DateTime.now());
+    final next = nextToday(_store.todayMetres, DateTime.now(), _store.goal, _store.seenBefore);
     final target = _store.progress;
 
     return PopScope(
@@ -113,6 +116,9 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
         backgroundColor: night,
         body: Sky(
           progress: target,
+          lat: _store.lat,
+          lng: _store.lng,
+          realTime: true,
           builder: (context, p) {
             final ink = inkOn(p), muted = mutedOn(p);
             return SafeArea(
@@ -205,10 +211,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: _finish,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: p < 0.6 ? const Color(0xFFF4E6C4) : night,
-                              foregroundColor: p < 0.6 ? night : const Color(0xFFF4E6C4),
-                            ),
+                            style: skyButtonStyle(p),
                             child: Text(context.l.finishWalk),
                           ),
                         ),
@@ -235,7 +238,7 @@ class _WalkDone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFFF4F1EA);
+    const ink = cream;
     final mins = elapsed.inMinutes;
     final l = context.l;
     return SafeArea(
@@ -267,7 +270,7 @@ class _WalkDone extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF4E6C4), foregroundColor: night),
+                style: skyButtonStyle(0),
                 child: Text(l.done),
               ),
             ),

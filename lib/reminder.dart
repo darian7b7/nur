@@ -1,4 +1,5 @@
-// The one optional daily reminder: silent, at a time you choose, and not on days you already walked.
+// The one optional daily reminder: silent, at a time you choose (or after Dhuhr), and not on days you
+// already walked.
 import 'package:family_reminders/family_reminders.dart';
 
 abstract class Reminder {

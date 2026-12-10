@@ -1,8 +1,14 @@
-// The sky: night before the first step, dawn as you walk, full light at your goal. Stars fade, the
-// crescent sets, the sun rises over the hills, and the path you walked glows.
+// The sky as it is now where you are: night, the twilights and day follow the real sun, and the sun
+// and the moon stand where they really are. The hills and the path you walked light up as you walk.
+import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show PointMode, lerpDouble;
 
 import 'package:flutter/material.dart';
+
+import '../core/moon.dart';
+import '../core/sun_times.dart';
+import 'sign_overlay.dart';
 
 /// The sky's colours at points of the day's progress: (progress, top, middle, bottom).
 const _keys = [
@@ -44,16 +50,67 @@ double contrast(Color a, Color b) {
 /// Softer text on the sky.
 Color mutedOn(double p) => inkOn(p).withValues(alpha: 0.72);
 
-/// The sky for today's [progress] (0 at dawn, 1 at the goal). Changes of progress glide slowly.
+/// Where the moon is drawn on a sky of [size]: on the side away from the title, and as high as it
+/// really stands ([altitude] in degrees; without one, setting slowly as [progress] grows).
+(Offset, double) moonAt(Size size, double progress, double? altitude, {bool rtl = false}) {
+  final x = size.width * (rtl ? 0.2 : 0.8);
+  final r = size.width * 0.055;
+  if (altitude == null) return (Offset(x, size.height * (0.15 + 0.08 * progress.clamp(0.0, 1.0))), r);
+  // Low over the hills when it is down (never hidden), high up at 65° and more.
+  final k = (sunHeight(altitude) / sunHeight(65)).clamp(0.16, 1.0);
+  return (Offset(x, size.height * (0.64 - 0.49 * k)), r);
+}
+
+/// The line of the hills.
+double horizonY(Size size) => size.height * 0.64;
+
+/// Where the sun is drawn for its [height] (0 set, 1 overhead), and its radius; null while it is down.
+(Offset, double)? sunAt(Size size, double height) {
+  final s = height.clamp(0.0, 1.0);
+  if (s <= 0) return null;
+  return (Offset(size.width * 0.5, size.height * 0.64 - s * size.height * 0.36), size.width * 0.085);
+}
+
+/// How much of the Milky Way shows: only in full night (sky [light] under 3%), and less in
+/// [moonlight] (a full moon high up leaves 15% of it).
+double milkyWayShown(double light, double moonlight) {
+  final x = (1 - light / 0.03).clamp(0.0, 1.0);
+  return x * x * (3 - 2 * x) * (1 - 0.85 * moonlight);
+}
+
+/// The Milky Way turns with the stars: the local sidereal time (at [lng], or the time zone's
+/// longitude without a place), the other way round south of the equator.
+double milkyWayAngle(DateTime now, double? lng, {bool south = false}) {
+  final at = lng ?? now.timeZoneOffset.inMinutes / 4;
+  return (south ? -1 : 1) * siderealDeg(julianDay(now), at) * pi / 180;
+}
+
+/// The Milky Way's faint stars: where along the band (-1 to 1), how far off its middle, and their
+/// size (0 to 2). Fixed, they don't twinkle.
+final _bandStars = () {
+  final r = Random(5);
+  return [
+    for (var i = 0; i < 480; i++)
+      (r.nextDouble() * 2 - 1, (r.nextDouble() + r.nextDouble() + r.nextDouble() - 1.5) * 0.06, (r.nextDouble() * 3).floor().clamp(0, 2)),
+  ];
+}();
+
+/// The sky. With [realTime]: the light of now (by the sun where you are, [lat] and [lng]; by the
+/// clock without a place), and [progress] (0 to 1 of today's goal) lights the hills and the path.
+/// Without: all of it follows [progress] (the welcome pages). With a place the moon shows its real
+/// phase and tilt; with [realTime] also its real height. Changes glide slowly.
 class Sky extends StatefulWidget {
-  const Sky({super.key, required this.progress, this.child, this.builder});
+  const Sky({super.key, required this.progress, this.lat, this.lng, this.realTime = false, this.child, this.builder});
 
   final double progress;
+  final double? lat;
+  final double? lng;
+  final bool realTime;
   final Widget? child;
 
-  /// Builds what is on the sky with the sky's own gliding progress, so text and glass change colour
+  /// Builds what is on the sky with the sky's own gliding light, so text and glass change colour
   /// together with the sky, frame by frame (never dark text on a sky that is still dark).
-  final Widget Function(BuildContext context, double progress)? builder;
+  final Widget Function(BuildContext context, double light)? builder;
 
   @override
   State<Sky> createState() => _SkyState();
@@ -63,149 +120,223 @@ class _SkyState extends State<Sky> with SingleTickerProviderStateMixin {
   // Slow time for twinkling stars and drifting clouds.
   late final _time = AnimationController(vsync: this, duration: const Duration(seconds: 120));
 
+  // The sun and the moon move about a degree every four minutes: drawn again each minute.
+  late final _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+    if (mounted && widget.realTime) setState(() {});
+  });
+
+  /// The slow clock runs only while this screen is in front: not under Qibla, Settings or a sheet,
+  /// and not when the phone asks for less motion.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (still && _time.isAnimating) _time.stop();
-    if (!still && !_time.isAnimating) _time.repeat();
+    final inFront = ModalRoute.isCurrentOf(context) ?? true;
+    if ((still || !inFront) && _time.isAnimating) _time.stop();
+    if (!still && inFront && !_time.isAnimating) _time.repeat();
   }
 
   @override
   void dispose() {
+    _minute.cancel();
     _time.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: widget.progress),
-    duration: const Duration(milliseconds: 2600),
-    curve: Curves.easeInOutCubic,
-    builder: (context, p, child) => CustomPaint(
-      painter: SkyPainter(progress: p, time: _time, rtl: Directionality.of(context) == TextDirection.rtl),
-      child: widget.builder?.call(context, p) ?? child,
-    ),
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final (lat, lng) = (widget.lat, widget.lng);
+    final view = lat != null && lng != null ? moonView(now, lat, lng) : null;
+    final moon = (phase: moonPhase(now), tilt: view?.tilt, altitude: widget.realTime ? view?.altitude : null);
+    final milkyWay = milkyWayAngle(now, lng, south: lat != null && lat < 0);
+    // The sky's light and the sun's height: from the real sun, the clock, or the walk.
+    double real(double Function(double altitude) f) {
+      if (!widget.realTime) return widget.progress;
+      if (lat == null || lng == null) return clockBaseline(now);
+      return f(sunElevationAt(now, lat, lng));
+    }
+
+    return TweenAnimationBuilder<_Glide>(
+      tween: _GlideTween(end: (light: real(daylightFloor), sun: real(sunHeight), walk: widget.progress)),
+      duration: const Duration(milliseconds: 2600),
+      curve: Curves.easeInOutCubic,
+      builder: (context, g, child) {
+        // Each layer is drawn on its own: only the twinkling lights and the walker follow the clock;
+        // the sky and the hills are drawn again only when they change.
+        Widget layer(SkyLayer l) => RepaintBoundary(
+          child: CustomPaint(
+            painter: SkyPainter(
+              layers: [l],
+              progress: g.walk,
+              light: g.light,
+              sun: g.sun,
+              time: _time,
+              rtl: Directionality.of(context) == TextDirection.rtl,
+              moon: moon,
+              milkyWay: milkyWay,
+            ),
+          ),
+        );
+        final sky = Stack(
+          fit: StackFit.expand,
+          children: [for (final l in SkyLayer.values) layer(l), widget.builder?.call(context, g.light) ?? child ?? const SizedBox.shrink()],
+        );
+        if (!widget.realTime) return sky;
+        // Hold the moon, the sun, the hills or the sky: its sign.
+        return SignGestureLayer(
+          light: g.light,
+          sun: g.sun,
+          moonAltitude: moon.altitude,
+          maghrib: lat == null || lng == null ? null : prayerTimesFor(now, lat, lng)?.maghrib,
+          child: sky,
+        );
+      },
+      child: widget.child,
+    );
+  }
 }
 
-class SkyPainter extends CustomPainter {
-  SkyPainter({required this.progress, required this.time, this.rtl = false}) : super(repaint: time);
+typedef _Glide = ({double light, double sun, double walk});
 
+class _GlideTween extends Tween<_Glide> {
+  _GlideTween({super.end});
+
+  @override
+  _Glide lerp(double t) {
+    final a = begin ?? end!, b = end!;
+    return (light: lerpDouble(a.light, b.light, t)!, sun: lerpDouble(a.sun, b.sun, t)!, walk: lerpDouble(a.walk, b.walk, t)!);
+  }
+}
+
+typedef MoonState = ({double phase, double? tilt, double? altitude});
+
+/// The sky's layers, back to front: the sky (its colour, the Milky Way, the moon), the lights (stars,
+/// sun, clouds), the land (the hills), and the walker (the path and you on it).
+enum SkyLayer { sky, lights, land, walker }
+
+class SkyPainter extends CustomPainter {
+  SkyPainter({
+    required this.progress,
+    double? light,
+    double? sun,
+    required this.time,
+    this.rtl = false,
+    this.moon,
+    this.milkyWay = 0,
+    this.layers = SkyLayer.values,
+  }) : light = light ?? progress,
+       sun = sun ?? progress,
+       super(repaint: layers.contains(SkyLayer.lights) || layers.contains(SkyLayer.walker) ? time : null);
+
+  /// Which layers this painter draws (all of them by default).
+  final List<SkyLayer> layers;
+
+  /// How far today's walk is (the hills and the path), how light the sky is, how high the sun is.
   final double progress;
+  final double light;
+  final double sun;
   final Animation<double> time;
 
-  /// Right to left (Arabic): the title is on the right, so the crescent hangs on the left.
+  /// Right to left (Arabic): the title is on the right, so the moon hangs on the left.
   final bool rtl;
+
+  /// The moon's phase, tilt and altitude (now: the moon of this moment).
+  final MoonState? moon;
+
+  /// How far the Milky Way has turned (radians).
+  final double milkyWay;
 
   static final _stars = () {
     final r = Random(11);
     return [
-      for (var i = 0; i < 90; i++) (r.nextDouble(), pow(r.nextDouble(), 1.4).toDouble() * 0.62, 0.5 + r.nextDouble() * 1.3, r.nextDouble() * 2 * pi),
+      for (var i = 0; i < 90; i++)
+        (r.nextDouble(), pow(r.nextDouble(), 1.4).toDouble() * 0.62, 0.5 + r.nextDouble() * 1.3, r.nextDouble() * 2 * pi),
     ];
   }();
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final p = progress.clamp(0.0, 1.2);
+    final p = progress.clamp(0.0, 1.2); // the walk: hills and path
+    final l = light.clamp(0.0, 1.0); // the sky: stars, clouds, the moon's paleness
     final t = time.value * 2 * pi; // one slow turn every two minutes
-    final horizon = h * 0.64;
-    final (top, mid, bottom) = skyColors(p);
+    final horizon = horizonY(size);
+    final (top, mid, bottom) = skyColors(l);
+    final m = moon ?? (phase: moonPhase(DateTime.now()), tilt: null, altitude: null);
+    final (moonCentre, moonR) = moonAt(size, l, m.altitude, rtl: rtl);
 
-    // The sky.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [top, mid, bottom],
-          stops: const [0, 0.45, 0.66],
-        ).createShader(Offset.zero & size),
-    );
+    if (layers.contains(SkyLayer.sky)) {
+      // The sky.
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, mid, bottom],
+            stops: const [0, 0.5, 1],
+          ).createShader(Offset.zero & size),
+      );
 
-    // Stars, fading as the light comes.
-    final starAlpha = (1 - p / 0.55).clamp(0.0, 1.0);
-    if (starAlpha > 0) {
-      final paint = Paint();
-      for (final (x, y, r, phase) in _stars) {
-        final twinkle = 0.55 + 0.45 * sin(t * 6 + phase);
-        paint.color = Colors.white.withValues(alpha: starAlpha * twinkle * 0.9);
-        canvas.drawCircle(Offset(x * w, y * h), r, paint);
+      // The Milky Way, behind the stars: in full night, fainter in moonlight.
+      final shown = milkyWayShown(l, moonlight(m.phase, m.altitude));
+      if (shown > 0) _paintMilkyWay(canvas, size, shown, (moonCentre, moonR));
+
+      _paintMoon(canvas, size, m);
+    }
+
+    if (layers.contains(SkyLayer.lights)) {
+      // Stars, fading as the light comes (none in front of the moon).
+      final starAlpha = (1 - l / 0.55).clamp(0.0, 1.0);
+      if (starAlpha > 0) {
+        final paint = Paint();
+        for (final (x, y, r, phase) in _stars) {
+          if ((Offset(x * w, y * h) - moonCentre).distance <= moonR) continue;
+          final twinkle = 0.55 + 0.45 * sin(t * 6 + phase);
+          paint.color = Colors.white.withValues(alpha: starAlpha * twinkle * 0.9);
+          canvas.drawCircle(Offset(x * w, y * h), r, paint);
+        }
       }
-    }
 
-    // The crescent, setting as dawn comes.
-    final moonAlpha = (1 - p / 0.25).clamp(0.0, 1.0);
-    if (moonAlpha > 0) {
-      final c = Offset(w * (rtl ? 0.2 : 0.8), h * (0.12 + p * 0.08));
-      final r = w * 0.055;
-      canvas.saveLayer(Rect.fromCircle(center: c, radius: r * 3), Paint());
-      canvas.drawCircle(
-        c,
-        r * 2.6,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              const Color(0xFFFFF6D8).withValues(alpha: 0.18 * moonAlpha),
-              Colors.transparent,
-            ],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 2.6)),
-      );
-      canvas.drawCircle(c, r, Paint()..color = const Color(0xFFFFF4D6).withValues(alpha: moonAlpha));
-      canvas.drawCircle(c + Offset(r * 0.42, -r * 0.18), r * 0.9, Paint()..blendMode = BlendMode.dstOut);
-      canvas.restore();
-    }
+      // The sun, as high as it really is: orange low over the hills, cream once it is up.
+      if (sunAt(size, sun) case (final c, final r)) {
+        final warm = Color.lerp(const Color(0xFFFF9A5A), const Color(0xFFFFF4DA), (sun * 4).clamp(0.0, 1.0))!;
+        final glow = r * (5 + 1.2 * sin(t * 2));
+        canvas.drawCircle(
+          c,
+          glow,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [warm.withValues(alpha: 0.55), warm.withValues(alpha: 0.12), Colors.transparent],
+              stops: const [0, 0.35, 1],
+            ).createShader(Rect.fromCircle(center: c, radius: glow)),
+        );
+        canvas.drawCircle(c, r, Paint()..color = Color.lerp(warm, Colors.white, 0.35)!);
+      }
 
-    // The sun, rising from behind the hills.
-    final rise = ((p - 0.22) / 0.78).clamp(0.0, 1.0);
-    if (p > 0.18) {
-      final sunR = w * 0.085;
-      final c = Offset(w * 0.5, horizon + sunR * 1.2 - Curves.easeOutCubic.transform(rise) * h * 0.36);
-      final warm = Color.lerp(const Color(0xFFFF9A5A), const Color(0xFFFFF4DA), rise)!;
-      final glow = sunR * (5 + 1.2 * sin(t * 2));
-      canvas.drawCircle(
-        c,
-        glow,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [warm.withValues(alpha: 0.55), warm.withValues(alpha: 0.12), Colors.transparent],
-            stops: const [0, 0.35, 1],
-          ).createShader(Rect.fromCircle(center: c, radius: glow)),
-      );
-      canvas.drawCircle(c, sunR, Paint()..color = Color.lerp(warm, Colors.white, 0.35)!);
-      // Soft rays once the goal is reached.
-      if (p >= 1) {
-        final rays = Paint()
-          ..color = Colors.white.withValues(alpha: 0.10 * ((p - 1) / 0.05).clamp(0.0, 1.0))
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round;
-        for (var i = 0; i < 12; i++) {
-          final a = i * pi / 6 + t;
-          canvas.drawLine(c + Offset(cos(a), sin(a)) * sunR * 1.5, c + Offset(cos(a), sin(a)) * sunR * 2.6, rays);
+      // Clouds, drifting slowly once it is light.
+      final cloudAlpha = ((l - 0.45) / 0.4).clamp(0.0, 1.0);
+      if (cloudAlpha > 0) {
+        final paint = Paint()..color = Colors.white.withValues(alpha: 0.32 * cloudAlpha);
+        for (final (y, s, speed) in const [(0.40, 0.8, 1.0), (0.47, 0.6, 0.6), (0.05, 0.5, 1.4)]) {
+          // above and below the words, never over them
+          final x = ((time.value * speed + y * 3) % 1.3 - 0.15) * w;
+          _cloud(canvas, Offset(x, h * y), w * 0.12 * s, paint);
         }
       }
     }
 
-    // Clouds, drifting slowly once it is light.
-    final cloudAlpha = ((p - 0.45) / 0.4).clamp(0.0, 1.0);
-    if (cloudAlpha > 0) {
-      final paint = Paint()..color = Colors.white.withValues(alpha: 0.32 * cloudAlpha);
-      for (final (y, s, speed) in const [(0.40, 0.8, 1.0), (0.47, 0.6, 0.6), (0.05, 0.5, 1.4)]) {
-        // above and below the words, never over them
-        final x = ((time.value * speed + y * 3) % 1.3 - 0.15) * w;
-        _cloud(canvas, Offset(x, h * y), w * 0.12 * s, paint);
-      }
+    if (layers.contains(SkyLayer.land)) {
+      // Hills: three layers, darker at night, green-gold by day.
+      Color hill(Color night, Color day) => Color.lerp(night, day, Curves.easeIn.transform(p.clamp(0.0, 1.0)))!;
+      _hill(canvas, size, horizon - h * 0.02, 0.035, 1.3, 0.7, hill(const Color(0xFF1A2147), const Color(0xFF9DB89A)));
+      _hill(canvas, size, horizon + h * 0.05, 0.03, 2.1, 2.2, hill(const Color(0xFF131936), const Color(0xFF7DA27F)));
+      final front = hill(const Color(0xFF0C1028), const Color(0xFF5E8A66));
+      _hill(canvas, size, horizon + h * 0.13, 0.025, 1.6, 4.0, front);
     }
 
-    // Hills: three layers, darker at night, green-gold by day.
-    Color hill(Color night, Color day) => Color.lerp(night, day, Curves.easeIn.transform(p.clamp(0.0, 1.0)))!;
-    _hill(canvas, size, horizon - h * 0.02, 0.035, 1.3, 0.7, hill(const Color(0xFF1A2147), const Color(0xFF9DB89A)));
-    _hill(canvas, size, horizon + h * 0.05, 0.03, 2.1, 2.2, hill(const Color(0xFF131936), const Color(0xFF7DA27F)));
-    final front = hill(const Color(0xFF0C1028), const Color(0xFF5E8A66));
-    _hill(canvas, size, horizon + h * 0.13, 0.025, 1.6, 4.0, front);
+    if (!layers.contains(SkyLayer.walker)) return;
 
     // The path: from your feet to the horizon. The walked part glows.
     final path = Path()
@@ -244,6 +375,62 @@ class SkyPainter extends CustomPainter {
     canvas.drawCircle(at, w * 0.012, Paint()..color = const Color(0xFFFFF6DE));
   }
 
+  /// A band of tiny stars across the sky, turned by [milkyWay], never over the moon.
+  void _paintMilkyWay(Canvas canvas, Size size, double shown, (Offset, double) moon) {
+    final (mc, mr) = moon;
+    canvas
+      ..save()
+      ..clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect(Offset.zero & size),
+          Path()..addOval(Rect.fromCenter(center: mc, width: mr * 2, height: mr * 2)),
+        ),
+      );
+    final c = Offset(size.width / 2, size.height * 0.3);
+    final along = Offset(cos(milkyWay), sin(milkyWay)) * (size.longestSide * 0.6);
+    final across = Offset(-sin(milkyWay), cos(milkyWay)) * size.height;
+    final paint = Paint()
+      ..color = const Color(0xFFE1E6FF).withValues(alpha: shown * 0.28)
+      ..strokeCap = StrokeCap.round;
+    const widths = [0.6, 1.0, 1.4];
+    for (var k = 0; k < widths.length; k++) {
+      final points = [
+        for (final (u, off, s) in _bandStars)
+          if (s == k) c + along * u + across * off,
+      ];
+      canvas.drawPoints(PointMode.points, points, paint..strokeWidth = widths[k]);
+    }
+    canvas.restore();
+  }
+
+  /// The moon: its dark part faint (3%), its lit part as it really is: the disc without a dark disc
+  /// moved off it just so far that the right part shows, on the side the sun lights.
+  void _paintMoon(Canvas canvas, Size size, MoonState moon) {
+    final p = light.clamp(0.0, 1.0);
+    final (c, r) = moonAt(size, p, moon.altitude, rtl: rtl);
+    final alpha = (1 - p) * 0.84 * (1 - p) + 0.16; // pale by day
+    final a = alpha * moonSetFade(moon.altitude);
+    const moonColor = Color(0xFFFFF4D6);
+    canvas.drawCircle(c, r, Paint()..color = moonColor.withValues(alpha: a * 0.03));
+    final lit = litFraction(moon.phase);
+    final d = r * moonShadowOffset(lit);
+    final tilt = moon.tilt;
+    // Without a place: waxing lit on the right, waning on the left.
+    final shadow = tilt != null ? c + Offset(d * sin(tilt), d * cos(tilt)) : c + Offset(d * (moon.phase < 0.5 ? -1 : 1), -r * 0.18 * lit);
+    canvas
+      ..save()
+      ..clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCenter(center: c, width: r * 2, height: r * 2)),
+          Path()..addOval(Rect.fromCenter(center: shadow, width: r * 2, height: r * 2)),
+        ),
+      )
+      ..drawCircle(c, r, Paint()..color = moonColor.withValues(alpha: a))
+      ..restore();
+  }
+
   void _hill(Canvas canvas, Size size, double y, double amp, double freq, double phase, Color color) {
     final w = size.width, h = size.height;
     final path = Path()..moveTo(0, h);
@@ -263,5 +450,6 @@ class SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(SkyPainter old) => old.progress != progress || old.rtl != rtl;
+  bool shouldRepaint(SkyPainter old) =>
+      old.progress != progress || old.milkyWay != milkyWay || old.light != light || old.sun != sun || old.rtl != rtl || old.moon != moon;
 }
