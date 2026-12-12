@@ -1,11 +1,19 @@
 // What Nūr decided about each step (counted, held, dropped, asked) and why: shown in the Diagnostics
-// sheet to check the outdoor filter. Newest first, the last 300 lines, on this phone only.
+// sheet to check the outdoor filter. Newest first, the last 300 lines, on this phone only. Kept only in
+// developer builds, the only ones that show it: a Google Play build keeps none (its lines tell how far
+// from your places you were).
 
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'clock.dart';
+import 'dev_tools.dart';
 
 abstract class CreditLog {
   static const _key = 'nur.debugCreditLog';
   static const _max = 300;
+
+  /// Lines are kept (developer builds). Tests may turn it off.
+  static bool keep = devTools;
   static List<String>? _lines;
   static Future<void> _queue = Future.value();
 
@@ -32,8 +40,9 @@ abstract class CreditLog {
   }
 
   static void _write(String text, {required bool replace}) {
+    if (!keep) return;
     String two(int n) => n.toString().padLeft(2, '0');
-    final t = DateTime.now();
+    final t = Clock.now();
     final line = '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $text';
     _queue = _queue.then((_) async {
       final prefs = await SharedPreferences.getInstance();

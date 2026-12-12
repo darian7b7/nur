@@ -9,11 +9,7 @@ import 'theme.dart';
 import 'words.dart';
 
 class LocationAccess extends StatefulWidget {
-  const LocationAccess({super.key, required this.ink, required this.muted, required this.accent, this.explanation});
-
-  final Color ink;
-  final Color muted;
-  final Color accent;
+  const LocationAccess({super.key, this.explanation});
 
   /// Why location is asked for, here (the general reason without).
   final String? explanation;
@@ -45,29 +41,31 @@ class _LocationAccessState extends State<LocationAccess> {
     final l = context.l;
     final allowed = store.locationAllowed == true;
     final hasPlace = store.lat != null && store.lng != null;
-    final w = widget;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(allowed ? Icons.check_circle_rounded : Icons.radio_button_off_rounded, color: allowed ? w.accent : w.muted),
+          child: Icon(allowed ? Icons.check_circle_rounded : Icons.radio_button_off_rounded, color: allowed ? gold : creamMuted),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.locationTitle, style: TextStyle(color: w.ink, fontWeight: FontWeight.w700)),
+              Text(
+                l.locationTitle,
+                style: TextStyle(color: cream, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 2),
               Text(
-                allowed ? l.locationAllowed : (hasPlace ? l.locationOff : w.explanation ?? l.locationWhy),
-                style: TextStyle(color: w.muted, height: 1.4),
+                allowed ? l.locationAllowed : (hasPlace ? l.locationOff : widget.explanation ?? l.locationWhy),
+                style: TextStyle(color: creamMuted, height: 1.4),
               ),
               if (allowed && hasPlace)
                 TextButton(
                   onPressed: _busy ? null : _update,
-                  style: TextButton.styleFrom(foregroundColor: w.accent, padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+                  style: TextButton.styleFrom(foregroundColor: gold, padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
                   child: Text(_busy ? l.oneMoment : l.updateLocation),
                 ),
               if (!allowed) ...[
@@ -75,8 +73,8 @@ class _LocationAccessState extends State<LocationAccess> {
                 OutlinedButton(
                   onPressed: _busy ? null : _allow,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: w.accent,
-                    side: BorderSide(color: w.accent.withValues(alpha: 0.5)),
+                    foregroundColor: gold,
+                    side: BorderSide(color: gold.withValues(alpha: 0.5)),
                     minimumSize: const Size(0, 44),
                   ),
                   child: Text(_busy ? l.oneMoment : l.allowLocation),
@@ -85,7 +83,7 @@ class _LocationAccessState extends State<LocationAccess> {
               if (hasPlace && !allowed)
                 TextButton(
                   onPressed: store.forgetLocation,
-                  style: TextButton.styleFrom(foregroundColor: w.muted, padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+                  style: TextButton.styleFrom(foregroundColor: creamMuted, padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
                   child: Text(l.forgetPlace),
                 ),
             ],

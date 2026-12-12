@@ -9,8 +9,8 @@ String withoutVerseMarkers(String arabic) => arabic.replaceAll(_verseMarker, '')
 
 /// The day [now] belongs to when days turn over at [maghrib] instead of midnight.
 DateTime islamicDayOf(DateTime now, DateTime? maghrib) {
-  final d = maghrib != null && now.isBefore(maghrib) ? now.subtract(const Duration(days: 1)) : now;
-  return DateTime(d.year, d.month, d.day);
+  // The day before by the calendar, not 24 hours back (a day with a clock change is 23 or 25 hours).
+  return DateTime(now.year, now.month, now.day - (maghrib != null && now.isBefore(maghrib) ? 1 : 0));
 }
 
 /// Counts days from 1 January 2026, turning over at [maghrib]: the same pick for a whole Islamic day.

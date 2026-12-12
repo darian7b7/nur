@@ -15,6 +15,9 @@ extension Words on BuildContext {
 
   /// Every metre, for a walk in progress.
   String distExact(num metres) => preciseDistance(metres, m: l.unitM, km: l.unitKm);
+
+  /// "Next light in 350 m", or that every light of the day is found ([next] from nextToday).
+  String nextLight((num, Light)? next) => next == null ? l.everyLightFound : l.nextLightIn(dist(next.$1));
 }
 
 extension Names on L {

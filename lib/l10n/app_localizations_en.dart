@@ -260,7 +260,7 @@ class LEn extends L {
 
   @override
   String get onlyStepCount =>
-      'Only your step count — nothing leaves the phone. Location is optional.';
+      'Your steps stay on this phone — nothing leaves it. Location is optional.';
 
   @override
   String get start => 'Start';
@@ -275,7 +275,8 @@ class LEn extends L {
   String get counterTitle => 'Step counter · needed';
 
   @override
-  String get counterOn => 'Allowed. Every step counts while Nūr is open.';
+  String get counterOn =>
+      'Allowed. Your steps count, also the ones you take while Nūr is closed.';
 
   @override
   String get counterOff =>
@@ -286,11 +287,11 @@ class LEn extends L {
 
   @override
   String get healthConnectOn =>
-      'Connected. Steps count also while Nūr is closed.';
+      'Connected. When your phone or a fitness app saves steps there, Nūr also sees when you walked.';
 
   @override
   String get healthConnectOff =>
-      'Lets Nūr see the steps you took while it was closed, too.';
+      'Lets Nūr see when you walked while it was closed, and the steps your phone\'s counter missed, such as before a restart.';
 
   @override
   String get connectHealthConnect => 'Connect Health Connect';
@@ -364,7 +365,7 @@ class LEn extends L {
 
   @override
   String get dataNote =>
-      'Everything stays on this phone. Nūr reads only your step count — and, if you choose, your approximate location for prayer times and your Qibla direction, kept as one current place. No account, ever.';
+      'Everything stays on this phone. Nūr reads only what you allow, and the privacy policy says what, and why. No account, ever.';
 
   @override
   String get privacyPolicy => 'Privacy policy';
@@ -374,7 +375,7 @@ class LEn extends L {
 
   @override
   String get forgetBody =>
-      'Your distances and the light you found. Your settings stay.';
+      'Your distances, the light you found and what Nūr kept about your walks. Your settings and places stay.';
 
   @override
   String get keep => 'Keep';
@@ -437,28 +438,28 @@ class LEn extends L {
   }
 
   @override
-  String get reminder0 => 'The light is outside. A short walk?';
+  String get reminder0 => 'Up for a little walk? Even 5 minutes counts.';
 
   @override
-  String get reminder1 => 'Even ten minutes outside brightens the day.';
+  String get reminder1 => 'Fresh air is waiting for you. Shall we go?';
 
   @override
-  String get reminder2 =>
-      'So walk among its slopes (67:15). The door is right there.';
+  String get reminder2 => 'Your walk for today is ready whenever you are.';
 
   @override
   String get reminder3 =>
-      'With hardship will be ease (94:5). Step out for a moment.';
+      'A short walk now, and the rest of the day feels lighter.';
 
   @override
-  String get reminder4 => 'A few steps today. Small and regular is beloved.';
+  String get reminder4 =>
+      'The sky looks different every day. Come see today\'s.';
 
   @override
-  String get reminder5 => 'Whatever the weather, a little light is waiting.';
+  String get reminder5 =>
+      'Today\'s light is still waiting to be found. A short walk?';
 
   @override
-  String get reminder6 =>
-      'Your body has a right over you. Two minutes outside?';
+  String get reminder6 => 'Rain or sun, a few steps outside will do you good.';
 
   @override
   String get prayerWidgetOnHome => 'Widget on home screen';
@@ -538,7 +539,7 @@ class LEn extends L {
 
   @override
   String get locationWhy =>
-      'Your approximate location, only for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.';
+      'Your approximate location, for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.';
 
   @override
   String get locationWhyQibla =>
@@ -581,7 +582,7 @@ class LEn extends L {
 
   @override
   String get stepsLowHelp =>
-      'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Installing Health Connect from the Play Store also helps.';
+      'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Health Connect also helps: it is in your phone\'s Settings on Android 14 and newer, and in the Play Store on older phones.';
 
   @override
   String get moreGoal => 'More…';
@@ -644,7 +645,7 @@ class LEn extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'When you are at a place you pinned, Nūr still tracks your steps but does not count them toward today\'s outdoor walk. Your places and walk data stay on this device and can be deleted anytime.';
+      'When you are at a place you pinned, Nūr still counts your steps, but not toward today\'s outdoor walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.';
 
   @override
   String get placesNote =>
@@ -743,11 +744,33 @@ class LEn extends L {
   String get countingAnyway => 'Counting anyway';
 
   @override
-  String get placesHint => 'Pin a place to separate indoor steps from walks';
+  String get placesHint =>
+      'At home now? Pin it, so steps around the house don\'t count as walks.';
 
   @override
-  String askOutside(String amount) {
-    return '$amount while Nūr was closed. Were you outside?';
+  String get placesHintYes => 'Pin this place';
+
+  @override
+  String get placesHintNo => 'No thanks';
+
+  @override
+  String askOutside(String amount, String from, String to) {
+    return '$amount between $from and $to, while Nūr was closed. Were you outside?';
+  }
+
+  @override
+  String askOutsideYesterday(String amount, String from, String to) {
+    return 'Yesterday, $amount between $from and $to, while Nūr was closed. Were you outside?';
+  }
+
+  @override
+  String askOutsideOn(String amount, String day, String from, String to) {
+    return 'On $day, $amount between $from and $to, while Nūr was closed. Were you outside?';
+  }
+
+  @override
+  String askOutsideSinceYesterday(String amount, String from) {
+    return '$amount since yesterday $from, while Nūr was closed. Were you outside?';
   }
 
   @override
@@ -778,10 +801,6 @@ class LEn extends L {
 
   @override
   String get noteSunnahEnglish => 'Translation of the meaning (sunnah.com).';
-
-  @override
-  String get noteGermanDraft =>
-      'German translation: draft. The official hadeethenc.com translation will follow in a later update.';
 
   @override
   String get noteRussian =>

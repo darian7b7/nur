@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../core/moon.dart';
 import '../core/sun_times.dart';
+import 'night_skies.dart';
 import 'sign_overlay.dart';
 
 /// The sky's colours at points of the day's progress: (progress, top, middle, bottom).
@@ -33,11 +34,16 @@ const _keys = [
   return (t, m, b);
 }
 
+/// The sky behind text and glass: halfway between its top and the middle.
+Color skyBehind(double p) {
+  final (top, mid, _) = skyColors(p);
+  return Color.lerp(top, mid, 0.5)!;
+}
+
 /// Text on the sky: cream at night, deep blue by day — whichever reads better on the sky behind it.
 Color inkOn(double p) {
   const light = Color(0xFFFFFCF5), dark = Color(0xFF0F1630);
-  final (top, mid, _) = skyColors(p);
-  final behind = Color.lerp(top, mid, 0.5)!;
+  final behind = skyBehind(p);
   // No blend: halfway between cream and blue is a grey that reads on nothing.
   return contrast(dark, behind) > contrast(light, behind) ? dark : light;
 }
@@ -100,12 +106,16 @@ final _bandStars = () {
 /// Without: all of it follows [progress] (the welcome pages). With a place the moon shows its real
 /// phase and tilt; with [realTime] also its real height. Changes glide slowly.
 class Sky extends StatefulWidget {
-  const Sky({super.key, required this.progress, this.lat, this.lng, this.realTime = false, this.child, this.builder});
+  const Sky({super.key, required this.progress, this.lat, this.lng, this.realTime = false, this.night, this.child, this.builder});
 
   final double progress;
   final double? lat;
   final double? lng;
   final bool realTime;
+
+  /// A night sky in place of this one (developer builds, premium: night_skies.dart). What is on it
+  /// is built for a night sky (light 0).
+  final NightSky? night;
   final Widget? child;
 
   /// Builds what is on the sky with the sky's own gliding light, so text and glass change colour
@@ -130,10 +140,22 @@ class _SkyState extends State<Sky> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _runClock();
+  }
+
+  @override
+  void didUpdateWidget(Sky old) {
+    super.didUpdateWidget(old);
+    if ((old.night == null) != (widget.night == null)) _runClock();
+  }
+
+  /// Not under a night sky either: it has its own.
+  void _runClock() {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final inFront = ModalRoute.isCurrentOf(context) ?? true;
-    if ((still || !inFront) && _time.isAnimating) _time.stop();
-    if (!still && inFront && !_time.isAnimating) _time.repeat();
+    final run = !still && inFront && widget.night == null;
+    if (!run && _time.isAnimating) _time.stop();
+    if (run && !_time.isAnimating) _time.repeat();
   }
 
   @override
@@ -145,6 +167,9 @@ class _SkyState extends State<Sky> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.night case final night?) {
+      return NightSkyView(sky: night, child: widget.builder?.call(context, 0) ?? widget.child);
+    }
     final now = DateTime.now();
     final (lat, lng) = (widget.lat, widget.lng);
     final view = lat != null && lng != null ? moonView(now, lat, lng) : null;
@@ -218,16 +243,14 @@ enum SkyLayer { sky, lights, land, walker }
 class SkyPainter extends CustomPainter {
   SkyPainter({
     required this.progress,
-    double? light,
-    double? sun,
+    required this.light,
+    required this.sun,
     required this.time,
     this.rtl = false,
-    this.moon,
+    required this.moon,
     this.milkyWay = 0,
     this.layers = SkyLayer.values,
-  }) : light = light ?? progress,
-       sun = sun ?? progress,
-       super(repaint: layers.contains(SkyLayer.lights) || layers.contains(SkyLayer.walker) ? time : null);
+  }) : super(repaint: layers.contains(SkyLayer.lights) || layers.contains(SkyLayer.walker) ? time : null);
 
   /// Which layers this painter draws (all of them by default).
   final List<SkyLayer> layers;
@@ -242,7 +265,7 @@ class SkyPainter extends CustomPainter {
   final bool rtl;
 
   /// The moon's phase, tilt and altitude (now: the moon of this moment).
-  final MoonState? moon;
+  final MoonState moon;
 
   /// How far the Milky Way has turned (radians).
   final double milkyWay;
@@ -263,7 +286,7 @@ class SkyPainter extends CustomPainter {
     final t = time.value * 2 * pi; // one slow turn every two minutes
     final horizon = horizonY(size);
     final (top, mid, bottom) = skyColors(l);
-    final m = moon ?? (phase: moonPhase(DateTime.now()), tilt: null, altitude: null);
+    final m = moon;
     final (moonCentre, moonR) = moonAt(size, l, m.altitude, rtl: rtl);
 
     if (layers.contains(SkyLayer.sky)) {
@@ -283,7 +306,7 @@ class SkyPainter extends CustomPainter {
       final shown = milkyWayShown(l, moonlight(m.phase, m.altitude));
       if (shown > 0) _paintMilkyWay(canvas, size, shown, (moonCentre, moonR));
 
-      _paintMoon(canvas, size, m);
+      _paintMoon(canvas, moonCentre, moonR, l, m);
     }
 
     if (layers.contains(SkyLayer.lights)) {
@@ -406,9 +429,7 @@ class SkyPainter extends CustomPainter {
 
   /// The moon: its dark part faint (3%), its lit part as it really is: the disc without a dark disc
   /// moved off it just so far that the right part shows, on the side the sun lights.
-  void _paintMoon(Canvas canvas, Size size, MoonState moon) {
-    final p = light.clamp(0.0, 1.0);
-    final (c, r) = moonAt(size, p, moon.altitude, rtl: rtl);
+  void _paintMoon(Canvas canvas, Offset c, double r, double p, MoonState moon) {
     final alpha = (1 - p) * 0.84 * (1 - p) + 0.16; // pale by day
     final a = alpha * moonSetFade(moon.altitude);
     const moonColor = Color(0xFFFFF4D6);

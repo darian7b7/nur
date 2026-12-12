@@ -1,4 +1,5 @@
-// The direction and distance to the Kaaba from where you are (great circle). Pure Dart.
+// The direction and distance to the Kaaba from where you are, and distances on Earth (great circle).
+// Pure Dart.
 
 import 'dart:math';
 
@@ -14,8 +15,10 @@ double qiblaBearing(double lat, double lng) {
 }
 
 /// Kilometres to the Kaaba.
-double qiblaDistanceKm(double lat, double lng) {
-  final dLat = _rad(_kaabaLat - lat), dLng = _rad(_kaabaLng - lng);
-  final a = pow(sin(dLat / 2), 2) + cos(_rad(lat)) * cos(_rad(_kaabaLat)) * pow(sin(dLng / 2), 2);
-  return 12742 * atan2(sqrt(a), sqrt(1 - a));
+double qiblaDistanceKm(double lat, double lng) => haversineM(lat, lng, _kaabaLat, _kaabaLng) / 1000;
+
+/// The distance between two places on Earth, in metres (great circle).
+double haversineM(double lat1, double lng1, double lat2, double lng2) {
+  final a = pow(sin(_rad(lat2 - lat1) / 2), 2) + cos(_rad(lat1)) * cos(_rad(lat2)) * pow(sin(_rad(lng2 - lng1) / 2), 2);
+  return 12742000 * asin(min(1.0, sqrt(a)));
 }

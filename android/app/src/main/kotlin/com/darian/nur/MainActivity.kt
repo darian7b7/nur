@@ -39,5 +39,15 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // When you walked, also while Nūr is closed (activity recognition): on, off, and what it saw.
+        MethodChannel(messenger, "nur/walking").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> result.success(WalkDetection.start(applicationContext))
+                "stop" -> result.success(false.also { WalkDetection.stop(applicationContext) })
+                "events" -> result.success(WalkDetection.read(applicationContext))
+                else -> result.notImplemented()
+            }
+        }
     }
 }

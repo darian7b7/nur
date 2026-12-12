@@ -254,7 +254,7 @@ class LAr extends L {
 
   @override
   String get onlyStepCount =>
-      'عدد خطواتك فقط، ولا شيء يغادر هاتفك. الموقع اختياري.';
+      'خطواتك تبقى على هذا الهاتف، ولا شيء يغادره. الموقع اختياري.';
 
   @override
   String get start => 'لنبدأ';
@@ -269,7 +269,7 @@ class LAr extends L {
   String get counterTitle => 'عدّ الخطوات · ضروري';
 
   @override
-  String get counterOn => 'مسموح. كل خطوة تُحسب ما دام نور مفتوحًا.';
+  String get counterOn => 'مسموح. تُحسب خطواتك، حتى التي تمشيها ونور مغلق.';
 
   @override
   String get counterOff =>
@@ -279,11 +279,12 @@ class LAr extends L {
   String get healthConnectTitle => 'Health Connect · مُستحسن';
 
   @override
-  String get healthConnectOn => 'متصل. تُحسب الخطوات حتى ونور مغلق.';
+  String get healthConnectOn =>
+      'متصل. حين يحفظ هاتفك أو تطبيق لياقة خطواتك فيه، يرى نور أيضًا متى مشيت.';
 
   @override
   String get healthConnectOff =>
-      'يتيح لنور أن يرى الخطوات التي مشيتها وهو مغلق أيضًا.';
+      'يتيح لنور أن يرى متى مشيت وهو مغلق، والخطوات التي فاتت عدّاد هاتفك، كما قبل إعادة التشغيل.';
 
   @override
   String get connectHealthConnect => 'ربط Health Connect';
@@ -355,7 +356,7 @@ class LAr extends L {
 
   @override
   String get dataNote =>
-      'كل شيء يبقى على هذا الهاتف. لا يقرأ نور إلا عدد خطواتك — وإن اخترت، موقعك التقريبي لمواقيت الصلاة واتجاه القبلة، محفوظًا كمكان حالي واحد. لا حساب أبدًا.';
+      'كل شيء يبقى على هذا الهاتف. لا يقرأ نور إلا ما تأذن به، وسياسة الخصوصية تبيّن ماذا ولماذا. لا حساب أبدًا.';
 
   @override
   String get privacyPolicy => 'سياسة الخصوصية';
@@ -364,7 +365,8 @@ class LAr extends L {
   String get forgetTitle => 'حذف كل المشي؟';
 
   @override
-  String get forgetBody => 'مسافاتك والنور الذي وجدته. وتبقى إعداداتك.';
+  String get forgetBody =>
+      'مسافاتك والنور الذي وجدته وما حفظه نور عن مشيك. وتبقى إعداداتك وأماكنك.';
 
   @override
   String get keep => 'إبقاء';
@@ -427,27 +429,25 @@ class LAr extends L {
   }
 
   @override
-  String get reminder0 => 'النور في الخارج. مشيٌ قصير؟';
+  String get reminder0 => 'ما رأيك بمشي قصير؟ حتى خمس دقائق تُحتسب.';
 
   @override
-  String get reminder1 => 'حتى عشر دقائق في الخارج تُضيء اليوم.';
+  String get reminder1 => 'الهواء النقي بانتظارك. هيا بنا؟';
 
   @override
-  String get reminder2 => '﴿فَٱمْشُوا۟ فِى مَنَاكِبِهَا﴾ الملك ١٥. الباب قريب.';
+  String get reminder2 => 'مشيك لهذا اليوم بانتظارك متى كنت مستعدًا.';
 
   @override
-  String get reminder3 =>
-      '﴿فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا﴾ الشرح ٥. اخرج قليلًا.';
+  String get reminder3 => 'مشي قصير الآن، ويصبح باقي اليوم أخفّ.';
 
   @override
-  String get reminder4 =>
-      'خطوات قليلة اليوم. «أحبّ الأعمال أدومها إلى الله وإن قلّ».';
+  String get reminder4 => 'السماء مختلفة كل يوم. تعالَ وانظر إلى سماء اليوم.';
 
   @override
-  String get reminder5 => 'مهما كان الطقس، ثمة نور ينتظرك.';
+  String get reminder5 => 'نور اليوم ما زال ينتظر أن تجده. جولة قصيرة؟';
 
   @override
-  String get reminder6 => '«إن لجسدك عليك حقًّا». دقيقتان في الخارج؟';
+  String get reminder6 => 'مطرًا كان أو شمسًا، خطوات قليلة في الخارج تفيدك.';
 
   @override
   String get prayerWidgetOnHome => 'الودجت على الشاشة الرئيسية';
@@ -525,7 +525,7 @@ class LAr extends L {
 
   @override
   String get locationWhy =>
-      'موقعك التقريبي، لمواقيت الصلاة أدناه والقبلة وتذكير الظهر فقط. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. متوقف إلا أن تسمح به هنا.';
+      'موقعك التقريبي، لمواقيت الصلاة أدناه والقبلة وتذكير الظهر. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. ويستخدمه أيضًا «احتساب التمشية في الخارج فقط» ليتحقق مما إذا كنت في أحد أماكنك. متوقف إلا أن تسمح به هنا.';
 
   @override
   String get locationWhyQibla =>
@@ -568,7 +568,7 @@ class LAr extends L {
 
   @override
   String get stepsLowHelp =>
-      'إذا بدت خطوات اليوم قليلة بعد مشي ونور مغلق: بعض الهواتف (Oppo وXiaomi وHuawei وHonor) تُوقف مستشعر الخطوات بمجرد إطفاء الشاشة. في إعدادات الهاتف ← البطارية، اسمح لنور بالعمل في الخلفية، وأوقف أي قاعدة «توفير طاقة» أو «وضع السكون» عنه. تثبيت Health Connect من Play Store يساعد أيضًا.';
+      'إذا بدت خطوات اليوم قليلة بعد مشي ونور مغلق: بعض الهواتف (Oppo وXiaomi وHuawei وHonor) تُوقف مستشعر الخطوات بمجرد إطفاء الشاشة. في إعدادات الهاتف ← البطارية، اسمح لنور بالعمل في الخلفية، وأوقف أي قاعدة «توفير طاقة» أو «وضع السكون» عنه. ويساعد Health Connect أيضًا: تجده في إعدادات هاتفك منذ أندرويد 14، وفي Play Store على الهواتف الأقدم.';
 
   @override
   String get moreGoal => 'أكثر…';
@@ -631,7 +631,7 @@ class LAr extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'عندما تكون في مكان حدّدته، لا يزال نور يحصي خطواتك ولكنه لا يحتسبها ضمن تمشية اليوم. تبقى أماكنك وبيانات مشيك على هذا الهاتف ويمكن حذفها في أي وقت.';
+      'عندما تكون في مكان حدّدته، لا يزال نور يحصي خطواتك ولكنه لا يحتسبها ضمن تمشية اليوم. ولمعرفة ذلك يتحقق من موقعك الدقيق ما دام مفتوحًا، ويرسل إليه أندرويد متى مشيت وهو مغلق. تبقى أماكنك وبيانات مشيك على هذا الهاتف ويمكن حذفها في أي وقت.';
 
   @override
   String get placesNote =>
@@ -730,11 +730,33 @@ class LAr extends L {
   String get countingAnyway => 'العدّ جارٍ على أي حال';
 
   @override
-  String get placesHint => 'ثبّت مكانًا لتمييز خطوات البيت من التمشية';
+  String get placesHint =>
+      'هل أنت في البيت الآن؟ ثبّته كي لا تُحسب خطواتك داخل البيت مشيًا.';
 
   @override
-  String askOutside(String amount) {
-    return '$amount بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
+  String get placesHintYes => 'ثبّت هذا المكان';
+
+  @override
+  String get placesHintNo => 'لا، شكرًا';
+
+  @override
+  String askOutside(String amount, String from, String to) {
+    return '$amount بين $from و$to بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
+  }
+
+  @override
+  String askOutsideYesterday(String amount, String from, String to) {
+    return 'أمس، $amount بين $from و$to بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
+  }
+
+  @override
+  String askOutsideOn(String amount, String day, String from, String to) {
+    return 'في $day، $amount بين $from و$to بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
+  }
+
+  @override
+  String askOutsideSinceYesterday(String amount, String from) {
+    return '$amount منذ أمس الساعة $from بينما كان نور مغلقًا. هل كان ذلك في الخارج؟';
   }
 
   @override
@@ -765,10 +787,6 @@ class LAr extends L {
 
   @override
   String get noteSunnahEnglish => 'ترجمة المعنى (sunnah.com).';
-
-  @override
-  String get noteGermanDraft =>
-      'ترجمة ألمانية: مسوّدة. الترجمة الرسمية من hadeethenc.com تأتي في تحديث لاحق.';
 
   @override
   String get noteRussian =>

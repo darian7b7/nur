@@ -66,7 +66,7 @@ class _NurAppState extends State<NurApp> {
     child: MaterialApp(
       onGenerateTitle: (context) => L.of(context).appTitle,
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.dark), // the sky is the page; sheets are always night
+      theme: buildTheme(), // the sky is the page; sheets are always night
       // English and Arabic (right to left); the phone's language unless one is chosen in Settings.
       // Any other phone language falls back to English.
       localizationsDelegates: const [

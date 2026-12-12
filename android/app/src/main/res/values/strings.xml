@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets' names in the launcher's widget list, in the phone's language. -->
+<resources>
+    <string name="widget_walk">Nūr — Today\'s walk</string>
+    <string name="widget_prayer">Nūr — Prayer times</string>
+</resources>

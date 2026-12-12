@@ -7,7 +7,6 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import es.antonborri.home_widget.HomeWidgetProvider
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -16,19 +15,7 @@ import java.util.Locale
 
 /** The prayer times widget: the five prayers, and the next one counting down. Its times are calculated
  *  here (PrayerTimes), and PrayerAlarms wakes it at each prayer, so it stays right while Nūr is closed. */
-class NurPrayerWidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
-        try { render(context, appWidgetManager, appWidgetIds, widgetData) } catch (_: Throwable) {}
-        PrayerAlarms.schedule(context)
-    }
-
-    override fun onEnabled(context: Context) = PrayerAlarms.schedule(context)
-
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        PrayerAlarms.schedule(context)
-    }
-
+class NurPrayerWidgetProvider : NurWidget(::render) {
     private enum class Hero { COUNTDOWN, NOW, STALE }
 
     companion object {
@@ -61,8 +48,7 @@ class NurPrayerWidgetProvider : HomeWidgetProvider() {
             val data = WidgetData(prefs)
             val on = data.bool("prayerOn")
             val rtl = if (data.bool("rtl")) 1 else 0
-            val font = data.int("font", 0xFFF4F1EA.toInt())
-            val fontMuted = data.int("fontMuted", 0xB3F4F1EA.toInt())
+            val (font, fontMuted) = data.font to data.fontMuted
             val now = System.currentTimeMillis()
             val zone = ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -106,8 +92,7 @@ class NurPrayerWidgetProvider : HomeWidgetProvider() {
                 views.setInt(R.id.nur_prayer_widget_root, "setLayoutDirection", rtl)
                 views.setInt(R.id.nur_prayer_widget_content, "setLayoutDirection", rtl)
                 views.setInt(R.id.nur_prayer_widget_row, "setLayoutDirection", rtl)
-                views.setInt(R.id.nur_prayer_widget_bg, "setColorFilter", data.int("bg", 0xFF0E1430.toInt()))
-                views.setInt(R.id.nur_prayer_widget_bg, "setImageAlpha", data.int("bgAlpha", 255))
+                NurWidget.paintBackground(views, R.id.nur_prayer_widget_bg, data)
                 views.setViewVisibility(R.id.nur_prayer_widget_content, if (on) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.nur_prayer_widget_off, if (on) View.GONE else View.VISIBLE)
                 if (on) {

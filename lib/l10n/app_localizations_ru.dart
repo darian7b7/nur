@@ -29,7 +29,7 @@ class LRu extends L {
 
   @override
   String ofGoal(String goal) {
-    return 'of $goal';
+    return 'из $goal';
   }
 
   @override
@@ -37,7 +37,7 @@ class LRu extends L {
 
   @override
   String cardFoundAt(String distance) {
-    return 'Found today at $distance';
+    return 'Найден сегодня на $distance';
   }
 
   @override
@@ -48,7 +48,7 @@ class LRu extends L {
 
   @override
   String nextLightIn(String distance) {
-    return 'Next light in $distance';
+    return 'Следующий свет через $distance';
   }
 
   @override
@@ -185,12 +185,12 @@ class LRu extends L {
 
   @override
   String walkSteps(String steps, String time) {
-    return '$steps steps · $time';
+    return 'Шагов: $steps · $time';
   }
 
   @override
   String walkNoSensor(String time) {
-    return '$time · steps are counted by your phone';
+    return '$time · шаги считает твой телефон';
   }
 
   @override
@@ -210,7 +210,7 @@ class LRu extends L {
 
   @override
   String minutes(String n) {
-    return '$n min';
+    return '$n мин';
   }
 
   @override
@@ -257,7 +257,7 @@ class LRu extends L {
 
   @override
   String get onlyStepCount =>
-      'Только твои шаги — ничего не покидает телефон. Местоположение — по желанию.';
+      'Твои шаги остаются на этом телефоне — ничего его не покидает. Местоположение — по желанию.';
 
   @override
   String get start => 'Запустить';
@@ -272,7 +272,8 @@ class LRu extends L {
   String get counterTitle => 'Шагомер · нужен';
 
   @override
-  String get counterOn => 'Разрешено. Каждый шаг считается, пока Нур открыт.';
+  String get counterOn =>
+      'Разрешено. Шаги считаются, и те, что сделаны, пока Нур закрыт.';
 
   @override
   String get counterOff =>
@@ -283,11 +284,11 @@ class LRu extends L {
 
   @override
   String get healthConnectOn =>
-      'Подключено. Шаги считаются и когда Нур закрыт.';
+      'Подключено. Если телефон или фитнес-приложение сохраняет туда шаги, Нур видит и время твоих шагов.';
 
   @override
   String get healthConnectOff =>
-      'Даёт Нуру видеть и те шаги, которые ты сделал, пока он был закрыт.';
+      'Даёт Нуру видеть время шагов, пока он был закрыт, и шаги, которые пропустил счётчик телефона, например до перезагрузки.';
 
   @override
   String get connectHealthConnect => 'Подключить Health Connect';
@@ -310,7 +311,7 @@ class LRu extends L {
 
   @override
   String cm(String n) {
-    return '$n cm';
+    return '$n см';
   }
 
   @override
@@ -361,7 +362,7 @@ class LRu extends L {
 
   @override
   String get dataNote =>
-      'Всё остаётся на этом телефоне. Нур читает только количество твоих шагов — и, если ты выберешь, твоё примерное местоположение для времён молитв и Киблы, храня одно текущее место. Учётной записи — никогда.';
+      'Всё остаётся на этом телефоне. Нур читает только то, что ты разрешишь, а политика конфиденциальности объясняет, что и зачем. Учётной записи — никогда.';
 
   @override
   String get privacyPolicy => 'Политика конфиденциальности';
@@ -371,7 +372,7 @@ class LRu extends L {
 
   @override
   String get forgetBody =>
-      'Пройденные расстояния и найденный свет. Настройки сохранятся.';
+      'Пройденные расстояния, найденный свет и то, что Нур сохранил о твоих прогулках. Настройки и места сохранятся.';
 
   @override
   String get keep => 'Оставить';
@@ -387,12 +388,12 @@ class LRu extends L {
 
   @override
   String foundOf(String count, String total) {
-    return '$count of $total found';
+    return 'Найдено $count из $total';
   }
 
   @override
   String totals(String all, String week) {
-    return '$all in all · $week this week';
+    return '$all всего · $week за эту неделю';
   }
 
   @override
@@ -409,17 +410,17 @@ class LRu extends L {
 
   @override
   String waitingWalks(String count) {
-    return '$count more waiting on your walks. Every day has a new path.';
+    return 'Ещё $count ждут твоих прогулок. У каждого дня — новый путь.';
   }
 
   @override
   String waitingHarder(String count) {
-    return '$count more waiting for hard days and for walks in the rain.';
+    return 'Ещё $count ждут тяжёлых дней и прогулок под дождём.';
   }
 
   @override
   String walkKmInAll(String km) {
-    return 'Walk $km km in all';
+    return 'Пройди всего $km км';
   }
 
   @override
@@ -434,28 +435,30 @@ class LRu extends L {
   }
 
   @override
-  String get reminder0 => 'Свет — снаружи. Короткая прогулка?';
+  String get reminder0 =>
+      'Как насчёт небольшой прогулки? Даже 5 минут засчитываются.';
 
   @override
-  String get reminder1 => 'Даже десять минут снаружи освежают день.';
+  String get reminder1 => 'Свежий воздух ждёт тебя. Пойдём?';
 
   @override
-  String get reminder2 =>
-      'So walk among its slopes (67:15). The door is right there.';
+  String get reminder2 => 'Твоя прогулка на сегодня ждёт — когда тебе удобно.';
 
   @override
   String get reminder3 =>
-      'With hardship will be ease (94:5). Step out for a moment.';
+      'Короткая прогулка сейчас — и остаток дня станет легче.';
 
   @override
-  String get reminder4 => 'A few steps today. Small and regular is beloved.';
+  String get reminder4 =>
+      'Небо каждый день разное. Выйди посмотреть на сегодняшнее.';
 
   @override
-  String get reminder5 => 'Какая бы ни была погода, немного света ждёт.';
+  String get reminder5 =>
+      'Сегодняшний свет ещё ждёт, чтобы его нашли. Немного пройдёмся?';
 
   @override
   String get reminder6 =>
-      'Your body has a right over you. Two minutes outside?';
+      'Дождь или солнце — несколько шагов на улице пойдут тебе на пользу.';
 
   @override
   String get prayerWidgetOnHome => 'Виджет на главном экране';
@@ -535,7 +538,7 @@ class LRu extends L {
 
   @override
   String get locationWhy =>
-      'Твоё примерное местоположение — только для времён молитв ниже, Киблы и напоминания о Зухре. В поездках они следуют за тобой по месту, которое телефон уже знает, без отслеживания. Хранится только текущее место, на этом телефоне. Выключено, пока ты не разрешишь здесь.';
+      'Твоё примерное местоположение — для времён молитв ниже, Киблы и напоминания о Зухре. В поездках они следуют за тобой по месту, которое телефон уже знает, без отслеживания. Хранится только текущее место, на этом телефоне. «Считать только прогулки на улице» тоже использует его — чтобы проверить, находишься ли ты в одном из своих мест. Выключено, пока ты не разрешишь здесь.';
 
   @override
   String get locationWhyQibla =>
@@ -578,7 +581,7 @@ class LRu extends L {
 
   @override
   String get stepsLowHelp =>
-      'Если сегодняшних шагов кажется мало после прогулки с закрытым Нуром: некоторые телефоны (Oppo, Xiaomi, Huawei, Honor) отключают датчик шагов, как только гаснет экран. В Настройках телефона → Батарея разреши Нуру работать в фоне и выключи для него любые режимы «энергосбережения» или «спящего режима». Установка Health Connect из Play Store тоже помогает.';
+      'Если сегодняшних шагов кажется мало после прогулки с закрытым Нуром: некоторые телефоны (Oppo, Xiaomi, Huawei, Honor) отключают датчик шагов, как только гаснет экран. В Настройках телефона → Батарея разреши Нуру работать в фоне и выключи для него любые режимы «энергосбережения» или «спящего режима». Health Connect тоже помогает: с Android 14 он в настройках телефона, на более старых телефонах — в Play Store.';
 
   @override
   String get moreGoal => 'Больше…';
@@ -641,7 +644,7 @@ class LRu extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'Когда ты в месте, которое закрепил(а), Нур по-прежнему считает твои шаги, но не засчитывает их в сегодняшнюю прогулку. Отмеченные места и данные о прогулках остаются на этом устройстве и их можно удалить в любой момент.';
+      'Когда ты в месте, которое закрепил(а), Нур по-прежнему считает твои шаги, но не засчитывает их в сегодняшнюю прогулку. Для этого он проверяет твоё точное местоположение, пока открыт, а Android сообщает ему, когда ты ходил(а), пока он был закрыт. Отмеченные места и данные о прогулках остаются на этом телефоне, и их можно удалить в любой момент.';
 
   @override
   String get placesNote =>
@@ -741,11 +744,32 @@ class LRu extends L {
 
   @override
   String get placesHint =>
-      'Закрепи место, чтобы отделять шаги дома от прогулок';
+      'Ты сейчас дома? Закрепи это место, чтобы шаги по дому не считались прогулкой.';
 
   @override
-  String askOutside(String amount) {
-    return '$amount, пока Нур был закрыт. Это было на улице?';
+  String get placesHintYes => 'Закрепить место';
+
+  @override
+  String get placesHintNo => 'Нет, спасибо';
+
+  @override
+  String askOutside(String amount, String from, String to) {
+    return '$amount с $from до $to, пока Нур был закрыт. Это было на улице?';
+  }
+
+  @override
+  String askOutsideYesterday(String amount, String from, String to) {
+    return 'Вчера $amount с $from до $to, пока Нур был закрыт. Это было на улице?';
+  }
+
+  @override
+  String askOutsideOn(String amount, String day, String from, String to) {
+    return '$day: $amount с $from до $to, пока Нур был закрыт. Это было на улице?';
+  }
+
+  @override
+  String askOutsideSinceYesterday(String amount, String from) {
+    return '$amount с $from вчерашнего дня, пока Нур был закрыт. Это было на улице?';
   }
 
   @override
@@ -776,10 +800,6 @@ class LRu extends L {
 
   @override
   String get noteSunnahEnglish => 'Английский перевод смыслов (sunnah.com).';
-
-  @override
-  String get noteGermanDraft =>
-      'Немецкий перевод: черновик. Официальный перевод с hadeethenc.com появится в одном из следующих обновлений.';
 
   @override
   String get noteRussian =>

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../core/light.dart';
 import '../store.dart';
 import 'light_card.dart';
+import 'night_skies.dart';
 import 'sky.dart';
 import 'theme.dart';
 import 'words.dart';
@@ -28,7 +29,8 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
   late final Store _store = StoreScope.of(context);
   late final Ticker _ticker;
   Duration _elapsed = Duration.zero;
-  int? _startRaw; // the phone's counter when the walk began
+  int? _startLive; // the store's live count when the counter was first heard on this walk
+  int? _startToday; // today's steps when the walk began: Health Connect's view, if the counter is silent
   var _steps = 0;
   Light? _justFound;
   Timer? _hideFound;
@@ -52,11 +54,19 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
     });
   }
 
+  /// The walk's steps: from the live counter (glitches already left out by the store); on a phone whose
+  /// counter stays silent or has failed, from today's steps as Health Connect reports them.
   void _onSteps() {
-    final raw = _store.rawNow;
-    if (raw == null || _ending || !mounted) return;
-    _startRaw ??= raw;
-    if (raw - _startRaw! > _steps) setState(() => _steps = raw - _startRaw!);
+    if (_ending || !mounted) return;
+    _startToday ??= _store.stepsToday;
+    var n = 0;
+    if (_store.rawNow != null) {
+      _startLive ??= _store.liveCount;
+      n = _store.liveCount - _startLive!;
+    } else if (_startLive == null) {
+      n = _store.stepsToday - _startToday!;
+    }
+    if (n > _steps) setState(() => _steps = n);
   }
 
   void _found(Light l) {
@@ -89,21 +99,15 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
     final fresh = await _store.refresh();
     if (!mounted) return;
     HapticFeedback.lightImpact();
-    await showModalBottomSheet<void>(
-      useSafeArea: true, // the handle stays below the status bar, so it can be pulled
-      context: context,
-      backgroundColor: night,
-      isScrollControlled: true,
-      builder: (sheet) => _WalkDone(metres: _walkMetres, elapsed: _elapsed, fresh: fresh, rainy: widget.rainy),
-    );
+    await showNightSheet<void>(context, (_) => _WalkDone(metres: _walkMetres, elapsed: _elapsed, fresh: fresh, rainy: widget.rainy));
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     StoreScope.of(context); // follow the steps
-    final noSensor = !_store.liveWorks;
-    final mins = _elapsed.inMinutes, secs = _elapsed.inSeconds % 60;
+    final noSensor = !_store.liveWorks && _steps == 0; // Health Connect may still bring the steps
+    final clock = '${_elapsed.inMinutes}:${(_elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
     final next = nextToday(_store.todayMetres, DateTime.now(), _store.goal, _store.seenBefore);
     final target = _store.progress;
 
@@ -113,12 +117,12 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
         if (!didPop) _finish();
       },
       child: Scaffold(
-        backgroundColor: night,
         body: Sky(
           progress: target,
           lat: _store.lat,
           lng: _store.lng,
           realTime: true,
+          night: shownNightSky(_store), // the walk under the same sky as Today
           builder: (context, p) {
             final ink = inkOn(p), muted = mutedOn(p);
             return SafeArea(
@@ -154,9 +158,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
                                         ),
                                       ),
                                       Text(
-                                        noSensor
-                                            ? context.l.walkNoSensor('$mins:${secs.toString().padLeft(2, '0')}')
-                                            : context.l.walkSteps('$_steps', '$mins:${secs.toString().padLeft(2, '0')}'),
+                                        noSensor ? context.l.walkNoSensor(clock) : context.l.walkSteps('$_steps', clock),
                                         style: TextStyle(color: muted, fontSize: 16, fontFeatures: const [FontFeature.tabularFigures()]),
                                       ),
                                       if (widget.newWay != null) ...[
@@ -190,10 +192,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
                                             ? SizedBox(
                                                 key: const ValueKey('next'),
                                                 height: 24,
-                                                child: Text(
-                                                  next == null ? context.l.everyLightFound : context.l.nextLightIn(context.dist(next.$1)),
-                                                  style: TextStyle(color: muted),
-                                                ),
+                                                child: Text(context.nextLight(next), style: TextStyle(color: muted)),
                                               )
                                             : LightCard(key: ValueKey(_justFound!.id), light: _justFound!, progress: p, label: context.l.lightFound),
                                       ),

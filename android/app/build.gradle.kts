@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 // The upload key lives outside the project (~/keys); key.properties says where. Never commit either.
@@ -48,34 +49,22 @@ android {
         }
     }
 
-    // Two apps that can sit side by side on one phone: the real Nūr, and Nūr Dev to try changes
-    // against it. `flutter build apk` builds prod (default-flavor in pubspec.yaml);
-    // `flutter build apk --flavor dev` builds Nūr Dev.
-    flavorDimensions += "app"
-    productFlavors {
-        create("prod") {
-            dimension = "app"
-            manifestPlaceholders["appLabel"] = "Nūr"
+    buildTypes {
+        release {
             // Signed with the upload key; Google Play re-signs with the app signing key it keeps.
             // Without the key (another computer), fall back to debug so builds still work locally.
             signingConfig = if (hasUploadKey) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
         }
-        create("dev") {
-            dimension = "app"
-            applicationId = "dev.darian.nur"
-            versionNameSuffix = "-dev"
-            manifestPlaceholders["appLabel"] = "Nūr Dev"
-            // Only ever installed by hand next to the real app: the debug key is enough.
-            signingConfig = signingConfigs.getByName("debug")
-        }
     }
+}
 
-    buildTypes {
-        release {
-            // Signing is set per flavor above.
-            signingConfig = null
-        }
-    }
+// The developer tools (lib/dev_tools.dart) never go to Google Play: an app bundle (what Play takes)
+// built with --dart-define=NUR_DEV=true stops here. Flutter hands the defines over base64-encoded.
+val dartDefines = (project.findProperty("dart-defines") as String?).orEmpty()
+    .split(',').filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it)) }
+if ("NUR_DEV=true" in dartDefines && gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }) {
+    throw GradleException("NUR_DEV=true is for your own phone. Build the Google Play bundle without it.")
 }
 
 kotlin {
@@ -90,4 +79,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Activity recognition (WalkDetection.kt); geolocator already brings this library.
+    implementation("com.google.android.gms:play-services-location:21.2.0")
 }

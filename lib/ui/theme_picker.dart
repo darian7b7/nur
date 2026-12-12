@@ -63,7 +63,7 @@ class _ThemePickerState extends State<ThemePicker> {
   Widget _opacitySlider(String label, double value, ValueChanged<double> onChanged, ValueChanged<double> onChangeEnd) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: TextStyle(color: cream.withValues(alpha: 0.65), fontSize: 13)),
+      Text(label, style: TextStyle(color: creamMuted, fontSize: 13)),
       SliderTheme(
         data: SliderTheme.of(context).copyWith(trackHeight: 3),
         child: Slider(value: value, activeColor: gold, onChanged: onChanged, onChangeEnd: onChangeEnd),

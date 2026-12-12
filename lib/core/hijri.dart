@@ -30,8 +30,41 @@ const _monthsAr = [
   'ذو الحجة',
 ];
 
-/// The month's name (1 to 12): in Arabic, or transliterated.
-String hijriMonthName(int month, String language) => (language == 'ar' ? _monthsAr : _monthsEn)[month - 1];
+// German and Russian as they are usually written there (German without the long-vowel marks).
+const _monthsDe = [
+  'Muharram',
+  'Safar',
+  "Rabi' al-awwal",
+  "Rabi' ath-thani",
+  'Dschumada l-ula',
+  'Dschumada th-thaniya',
+  'Radschab',
+  "Scha'ban",
+  'Ramadan',
+  'Schawwal',
+  "Dhu l-qa'da",
+  'Dhu l-hiddscha',
+];
+
+const _monthsRu = [
+  'Мухаррам',
+  'Сафар',
+  'Раби аль-авваль',
+  'Раби ас-сани',
+  'Джумада аль-уля',
+  'Джумада ас-сани',
+  'Раджаб',
+  'Шаабан',
+  'Рамадан',
+  'Шавваль',
+  'Зуль-када',
+  'Зуль-хиджа',
+];
+
+const _months = {'ar': _monthsAr, 'de': _monthsDe, 'ru': _monthsRu};
+
+/// The month's name (1 to 12) in [language]: Arabic, German, Russian, else English (transliterated).
+String hijriMonthName(int month, String language) => (_months[language] ?? _monthsEn)[month - 1];
 
 /// The civil Hijri date of [date]'s day: the Julian day number, then the 30-year cycle.
 ({int day, int month, int year}) hijriDate(DateTime date) {

@@ -10,17 +10,18 @@ const night = Color(0xFF0E1430);
 /// Words on the night (in sheets and on the dark sky).
 const cream = Color(0xFFF4F1EA);
 
+/// Quieter words on the night: notes, labels, units.
+const creamMuted = Color.from(alpha: 0.65, red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xEA / 255); // cream at 65%
+
 /// Light buttons on the night sky.
 const sand = Color(0xFFF4E6C4);
 
-ThemeData buildTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3A4C8C), brightness: brightness).copyWith(
-    surface: dark ? const Color(0xFF0E1430) : const Color(0xFFF7F3EA),
-    surfaceContainerLow: dark ? const Color(0xFF171F42) : Colors.white,
-    surfaceContainerHigh: dark ? const Color(0xFF222B52) : const Color(0xFFECE6D8),
-    tertiary: gold,
-  );
+/// Always dark: the sky is the page, and sheets are night.
+ThemeData buildTheme() {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF3A4C8C),
+    brightness: Brightness.dark,
+  ).copyWith(surface: night, surfaceContainerLow: const Color(0xFF171F42), surfaceContainerHigh: const Color(0xFF222B52), tertiary: gold);
   final radius = BorderRadius.circular(16);
   return ThemeData(
     useMaterial3: true,
@@ -59,6 +60,9 @@ ThemeData buildTheme(Brightness brightness) {
 }
 
 /// A filled button over the sky at [progress]: light at night, night-blue by day.
+/// Gold on the sky: bright at night, deeper by day so it still shows.
+Color goldOn(double progress) => progress < 0.6 ? gold : const Color(0xFFB07A1E);
+
 ButtonStyle skyButtonStyle(double progress) =>
     FilledButton.styleFrom(backgroundColor: progress < 0.6 ? sand : night, foregroundColor: progress < 0.6 ? night : sand);
 
@@ -85,8 +89,7 @@ class Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final day = ((progress - 0.5) / 0.3).clamp(0.0, 1.0);
     final r = BorderRadius.circular(radius);
-    final (top, mid, _) = skyColors(progress);
-    final base = Color.alphaBlend(Colors.white.withValues(alpha: 0.1 + 0.45 * day), Color.lerp(top, mid, 0.5)!).withValues(alpha: 0.92);
+    final base = Color.alphaBlend(Colors.white.withValues(alpha: 0.1 + 0.45 * day), skyBehind(progress)).withValues(alpha: 0.92);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.white.withValues(alpha: 0.22 + 0.2 * day)),
@@ -150,6 +153,11 @@ class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+/// Opens a sheet on the night (the theme's), its handle below the status bar so it can be pulled.
+/// [scrollControlled]: as tall as it needs; false: at most half the screen.
+Future<T?> showNightSheet<T>(BuildContext context, WidgetBuilder builder, {bool scrollControlled = true}) =>
+    showModalBottomSheet<T>(context: context, useSafeArea: true, isScrollControlled: scrollControlled, builder: builder);
 
 /// A choice in a sheet (language, daily light, reminder time): gold when chosen.
 Widget sheetChip(String label, bool selected, VoidCallback onTap) => ChoiceChip(

@@ -29,7 +29,7 @@ class LDe extends L {
 
   @override
   String ofGoal(String goal) {
-    return 'of $goal';
+    return 'von $goal';
   }
 
   @override
@@ -37,7 +37,7 @@ class LDe extends L {
 
   @override
   String cardFoundAt(String distance) {
-    return 'Found today at $distance';
+    return 'Heute bei $distance gefunden';
   }
 
   @override
@@ -48,7 +48,7 @@ class LDe extends L {
 
   @override
   String nextLightIn(String distance) {
-    return 'Next light in $distance';
+    return 'Nächstes Licht in $distance';
   }
 
   @override
@@ -190,12 +190,12 @@ class LDe extends L {
 
   @override
   String walkSteps(String steps, String time) {
-    return '$steps steps · $time';
+    return '$steps Schritte · $time';
   }
 
   @override
   String walkNoSensor(String time) {
-    return '$time · steps are counted by your phone';
+    return '$time · Schritte zählt dein Handy';
   }
 
   @override
@@ -215,7 +215,7 @@ class LDe extends L {
 
   @override
   String minutes(String n) {
-    return '$n min';
+    return '$n Min.';
   }
 
   @override
@@ -262,7 +262,7 @@ class LDe extends L {
 
   @override
   String get onlyStepCount =>
-      'Nur deine Schrittzahl – nichts verlässt das Handy. Der Standort ist freiwillig.';
+      'Deine Schritte bleiben auf diesem Handy – nichts verlässt es. Der Standort ist freiwillig.';
 
   @override
   String get start => 'Starten';
@@ -278,7 +278,7 @@ class LDe extends L {
 
   @override
   String get counterOn =>
-      'Erlaubt. Jeder Schritt zählt, solange Nūr geöffnet ist.';
+      'Erlaubt. Deine Schritte zählen, auch die, während Nūr geschlossen ist.';
 
   @override
   String get counterOff =>
@@ -289,11 +289,11 @@ class LDe extends L {
 
   @override
   String get healthConnectOn =>
-      'Verbunden. Schritte zählen auch, wenn Nūr geschlossen ist.';
+      'Verbunden. Wenn dein Handy oder eine Fitness-App dort Schritte speichert, sieht Nūr auch, wann du gegangen bist.';
 
   @override
   String get healthConnectOff =>
-      'Lässt Nūr auch die Schritte sehen, die du unternommen hast, während es geschlossen war.';
+      'Lässt Nūr sehen, wann du gegangen bist, während es geschlossen war, und die Schritte, die der Zähler deines Handys verpasst hat, etwa vor einem Neustart.';
 
   @override
   String get connectHealthConnect => 'Mit Health Connect verbinden';
@@ -367,7 +367,7 @@ class LDe extends L {
 
   @override
   String get dataNote =>
-      'Alles bleibt auf diesem Handy. Nūr liest nur deine Schrittzahl — und, wenn du es wählst, deinen ungefähren Standort für die Gebetszeiten und deine Qibla-Richtung, gespeichert als ein aktueller Ort. Kein Konto, nie.';
+      'Alles bleibt auf diesem Handy. Nūr liest nur, was du erlaubst; unter Datenschutz steht, was und warum. Kein Konto, nie.';
 
   @override
   String get privacyPolicy => 'Datenschutz';
@@ -377,7 +377,7 @@ class LDe extends L {
 
   @override
   String get forgetBody =>
-      'Deine Strecken und das Licht, das du gefunden hast. Deine Einstellungen bleiben.';
+      'Deine Strecken, das Licht, das du gefunden hast, und was Nūr über deine Spaziergänge gespeichert hat. Deine Einstellungen und Orte bleiben.';
 
   @override
   String get keep => 'Behalten';
@@ -393,12 +393,12 @@ class LDe extends L {
 
   @override
   String foundOf(String count, String total) {
-    return '$count of $total found';
+    return '$count von $total gefunden';
   }
 
   @override
   String totals(String all, String week) {
-    return '$all in all · $week this week';
+    return '$all insgesamt · $week diese Woche';
   }
 
   @override
@@ -415,17 +415,17 @@ class LDe extends L {
 
   @override
   String waitingWalks(String count) {
-    return '$count more waiting on your walks. Every day has a new path.';
+    return '$count weitere warten auf deine Spaziergänge. Jeder Tag hat einen neuen Weg.';
   }
 
   @override
   String waitingHarder(String count) {
-    return '$count more waiting for hard days and for walks in the rain.';
+    return '$count weitere warten auf schwere Tage und auf Spaziergänge im Regen.';
   }
 
   @override
   String walkKmInAll(String km) {
-    return 'Walk $km km in all';
+    return 'Geh insgesamt $km km';
   }
 
   @override
@@ -440,28 +440,31 @@ class LDe extends L {
   }
 
   @override
-  String get reminder0 => 'Das Licht ist draußen. Ein kurzer Spaziergang?';
+  String get reminder0 =>
+      'Lust auf einen kleinen Spaziergang? Schon 5 Minuten zählen.';
 
   @override
-  String get reminder1 => 'Schon zehn Minuten draußen erhellen den Tag.';
+  String get reminder1 => 'Frische Luft wartet auf dich. Wollen wir los?';
 
   @override
   String get reminder2 =>
-      'So walk among its slopes (67:15). The door is right there.';
+      'Dein Spaziergang für heute wartet, wann immer du bereit bist.';
 
   @override
   String get reminder3 =>
-      'With hardship will be ease (94:5). Step out for a moment.';
+      'Ein kurzer Spaziergang jetzt, und der Tag fühlt sich leichter an.';
 
   @override
-  String get reminder4 => 'A few steps today. Small and regular is beloved.';
+  String get reminder4 =>
+      'Der Himmel sieht jeden Tag anders aus. Komm, sieh dir den heutigen an.';
 
   @override
-  String get reminder5 => 'Was immer das Wetter ist, ein wenig Licht wartet.';
+  String get reminder5 =>
+      'Das Licht von heute wartet noch darauf, gefunden zu werden. Eine kleine Runde?';
 
   @override
   String get reminder6 =>
-      'Your body has a right over you. Two minutes outside?';
+      'Ob Regen oder Sonne: Ein paar Schritte draußen tun dir gut.';
 
   @override
   String get prayerWidgetOnHome => 'Widget auf dem Startbildschirm';
@@ -542,7 +545,7 @@ class LDe extends L {
 
   @override
   String get locationWhy =>
-      'Dein ungefährer Standort, nur für die Gebetszeiten unten, die Qibla und die Dhuhr-Erinnerung. Auf Reisen folgen sie dir über den Ort, den dein Handy schon kennt, ohne dich zu verfolgen. Gespeichert wird nur der aktuelle Ort, auf diesem Handy. Aus, solange du es hier nicht erlaubst.';
+      'Dein ungefährer Standort, für die Gebetszeiten unten, die Qibla und die Dhuhr-Erinnerung. Auf Reisen folgen sie dir über den Ort, den dein Handy schon kennt, ohne dich zu verfolgen. Gespeichert wird nur der aktuelle Ort, auf diesem Handy. „Nur Spaziergänge im Freien zählen“ nutzt ihn auch, um zu prüfen, ob du an einem deiner Orte bist. Aus, solange du es hier nicht erlaubst.';
 
   @override
   String get locationWhyQibla =>
@@ -585,7 +588,7 @@ class LDe extends L {
 
   @override
   String get stepsLowHelp =>
-      'Wenn die heutigen Schritte nach einem Spaziergang mit geschlossenem Nūr niedrig scheinen: Manche Handys (Oppo, Xiaomi, Huawei, Honor) stoppen den Schrittsensor, sobald der Bildschirm ausgeht. Erlaube Nūr in den Handy-Einstellungen → Akku, im Hintergrund zu laufen, und schalte alle „Energiesparen“- oder „Standby“-Regeln dafür aus. Auch Health Connect aus dem Play Store hilft.';
+      'Wenn die heutigen Schritte nach einem Spaziergang mit geschlossenem Nūr niedrig scheinen: Manche Handys (Oppo, Xiaomi, Huawei, Honor) stoppen den Schrittsensor, sobald der Bildschirm ausgeht. Erlaube Nūr in den Handy-Einstellungen → Akku, im Hintergrund zu laufen, und schalte alle „Energiesparen“- oder „Standby“-Regeln dafür aus. Auch Health Connect hilft: Ab Android 14 steckt es in den Einstellungen deines Handys, auf älteren Handys im Play Store.';
 
   @override
   String get moreGoal => 'Mehr…';
@@ -648,7 +651,7 @@ class LDe extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'An einem Ort, den du markiert hast, erfasst Nūr deine Schritte weiterhin, zählt sie aber nicht zum heutigen Spaziergang. Deine Orte und Gehdaten bleiben auf diesem Gerät und können jederzeit gelöscht werden.';
+      'An einem Ort, den du markiert hast, erfasst Nūr deine Schritte weiterhin, zählt sie aber nicht zum heutigen Spaziergang. Dazu prüft Nūr deinen genauen Standort, solange es geöffnet ist, und Android sagt ihm, wann du gegangen bist, während es geschlossen war. Deine Orte und Gehdaten bleiben auf diesem Handy und können jederzeit gelöscht werden.';
 
   @override
   String get placesNote =>
@@ -749,11 +752,32 @@ class LDe extends L {
 
   @override
   String get placesHint =>
-      'Markiere einen Ort, um Schritte drinnen von Spaziergängen zu trennen';
+      'Gerade zu Hause? Markiere den Ort, damit Schritte im Haus nicht als Spaziergang zählen.';
 
   @override
-  String askOutside(String amount) {
-    return '$amount, während Nūr geschlossen war. Warst du draußen?';
+  String get placesHintYes => 'Ort markieren';
+
+  @override
+  String get placesHintNo => 'Nein, danke';
+
+  @override
+  String askOutside(String amount, String from, String to) {
+    return '$amount zwischen $from und $to, während Nūr geschlossen war. Warst du draußen?';
+  }
+
+  @override
+  String askOutsideYesterday(String amount, String from, String to) {
+    return 'Gestern $amount zwischen $from und $to, während Nūr geschlossen war. Warst du draußen?';
+  }
+
+  @override
+  String askOutsideOn(String amount, String day, String from, String to) {
+    return 'Am $day $amount zwischen $from und $to, während Nūr geschlossen war. Warst du draußen?';
+  }
+
+  @override
+  String askOutsideSinceYesterday(String amount, String from) {
+    return '$amount seit gestern $from, während Nūr geschlossen war. Warst du draußen?';
   }
 
   @override
@@ -785,10 +809,6 @@ class LDe extends L {
   @override
   String get noteSunnahEnglish =>
       'Englische Übersetzung der Bedeutung (sunnah.com).';
-
-  @override
-  String get noteGermanDraft =>
-      'Deutsche Übersetzung: Entwurf. Die offizielle hadeethenc.com-Übersetzung folgt in einem späteren Update.';
 
   @override
   String get noteRussian =>

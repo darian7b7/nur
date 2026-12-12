@@ -15,7 +15,6 @@ class Light {
     required this.en,
     required this.arabic,
     this.de,
-    this.deDraft,
     this.ru,
     required this.source,
     required this.sourceArabic,
@@ -31,7 +30,6 @@ class Light {
     en: j['en'] as String,
     arabic: j['ar'] as String,
     de: j['de'] as String?,
-    deDraft: j['deDraft'] as String?,
     ru: j['ru'] as String?,
     source: j['source'] as String,
     sourceArabic: j['sourceAr'] as String,
@@ -50,9 +48,8 @@ class Light {
   /// The original Arabic (the Quran in Uthmani script).
   final String arabic;
 
-  /// German: Bubenheim for the Quran, HadeethEnc for hadith; a draft where HadeethEnc has none yet.
+  /// German: Bubenheim for the Quran, HadeethEnc for hadith (none where HadeethEnc has none: English).
   final String? de;
-  final String? deDraft;
 
   /// Russian: Rwwad for the Quran, HadeethEnc for hadith.
   final String? ru;
@@ -75,7 +72,7 @@ class Light {
   /// The text to read in [language]; English where there is no translation yet.
   String textIn(String language) => switch (language) {
     'ar' => withoutVerseMarkers(arabic),
-    'de' => de ?? deDraft ?? en,
+    'de' => de ?? en,
     'ru' => ru ?? en,
     _ => en,
   };
@@ -230,15 +227,13 @@ List<(int metres, Light)> pathFor(DateTime day, int goal, Set<String> seen) {
   ];
 }
 
-/// The light for a hard day on [day], and for rain.
-Light hardDayFor(DateTime day) => hardDays[max(0, dayNumber(day)) % hardDays.length];
-Light rainFor(DateTime day) => rains[max(0, dayNumber(day)) % rains.length];
+/// [day]'s one of [all], taking turns day by day.
+T _onDay<T>(List<T> all, DateTime day) => all[max(0, dayNumber(day)) % all.length];
 
-/// The light for dawn on [day], taking turns.
-Light dawnFor(DateTime day) {
-  final all = [dawn, ...dawnPool];
-  return all[max(0, dayNumber(day)) % all.length];
-}
+/// The light for a hard day on [day], for rain, and for dawn.
+Light hardDayFor(DateTime day) => _onDay(hardDays, day);
+Light rainFor(DateTime day) => _onDay(rains, day);
+Light dawnFor(DateTime day) => _onDay([dawn, ...dawnPool], day);
 
 /// Shown before the first step: the light for dawn in the morning (Fajr until Dhuhr, or 5 to 12
 /// without prayer times), otherwise why walking matters.

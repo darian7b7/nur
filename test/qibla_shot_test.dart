@@ -37,7 +37,7 @@ void main() {
           notifier: store,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: buildTheme(Brightness.dark),
+            theme: buildTheme(),
             localizationsDelegates: const [L.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
             supportedLocales: L.supportedLocales,
             home: QiblaScreen(sensor: FakeCompass(126 - 82)), // the arrow as in the phone's screenshot

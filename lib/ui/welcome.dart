@@ -11,6 +11,9 @@ import 'step_access.dart';
 import 'words.dart';
 import 'theme.dart';
 
+/// The space between a page and its button, where the dots are.
+const _dotsRoom = 56.0;
+
 class Welcome extends StatefulWidget {
   const Welcome({super.key});
 
@@ -46,25 +49,26 @@ class _WelcomeState extends State<Welcome> {
     final muted = mutedOn(p);
     final buttonStyle = skyButtonStyle(p);
 
-    Widget page({required List<Widget> children, required Widget button}) => LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 48),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...children,
-              const SizedBox(height: 28),
-              SizedBox(width: double.infinity, child: button),
-            ],
+    // Only the words scroll. The button is always at the bottom, with room for the dots above it (they
+    // stay where they are while the pages move), however long the page is on this phone.
+    Widget page({required List<Widget> children, required Widget button}) => Padding(
+      padding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 24, bottom: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+            ),
           ),
-        ),
+          const SizedBox(height: _dotsRoom),
+          button,
+        ],
       ),
     );
 
     return Scaffold(
-      backgroundColor: night,
       body: Sky(
         progress: p,
         lat: store.lat,
@@ -99,7 +103,6 @@ class _WelcomeState extends State<Welcome> {
                             welcomeLight.sourceIn(context.lang),
                             style: TextStyle(color: muted, fontWeight: FontWeight.w600),
                           ),
-                          const SizedBox(height: 120),
                         ],
                         button: FilledButton(onPressed: _next, style: buttonStyle, child: Text(context.l.begin)),
                       ),
@@ -148,10 +151,7 @@ class _WelcomeState extends State<Welcome> {
                                   selected: store.goal == g,
                                   onSelected: (_) => store.setGoal(g),
                                   selectedColor: night,
-                                  labelStyle: TextStyle(
-                                    color: store.goal == g ? sand : ink,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  labelStyle: TextStyle(color: store.goal == g ? sand : ink, fontWeight: FontWeight.w600),
                                   backgroundColor: Colors.white.withValues(alpha: 0.25),
                                   side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
                                   showCheckmark: false,
@@ -177,7 +177,7 @@ class _WelcomeState extends State<Welcome> {
                                 const SizedBox(height: 4),
                                 Text(context.l.onlyStepCount, style: TextStyle(color: ink, height: 1.4)),
                                 const SizedBox(height: 6),
-                                StepAccess(ink: ink, muted: ink.withValues(alpha: 0.75), accent: night),
+                                StepAccess(ink: ink, muted: ink.withValues(alpha: 0.75), accent: night, lowStepsHelp: false),
                               ],
                             ),
                           ),
@@ -185,7 +185,7 @@ class _WelcomeState extends State<Welcome> {
                         button: FilledButton(
                           // Nūr can't work without the step counter: it's asked for before going on.
                           onPressed: () async {
-                            if (store.counterOk == true || await store.allowCounter()) _next();
+                            if (await store.counterReady()) _next();
                           },
                           style: buttonStyle,
                           child: Text(store.counterOk == true ? context.l.next : context.l.allowStepCounting),
@@ -233,7 +233,7 @@ class _WelcomeState extends State<Welcome> {
                         ],
                         button: FilledButton(
                           onPressed: () async {
-                            if (store.counterOk == true || await store.allowCounter()) store.welcome();
+                            if (await store.counterReady()) store.welcome();
                           },
                           style: buttonStyle,
                           child: Text(context.l.start),
@@ -256,7 +256,8 @@ class _WelcomeState extends State<Welcome> {
               PositionedDirectional(
                 start: 0,
                 end: 0,
-                bottom: 108,
+                // In the middle of [_dotsRoom]: above the button (58 high) and the page's padding (24).
+                bottom: 24 + 58 + (_dotsRoom - 6) / 2,
                 child: _Dots(count: 4, index: _page, color: ink),
               ),
             ],
@@ -285,10 +286,7 @@ class _Dots extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 3),
           width: i == index ? 20 : 6,
           height: 6,
-          decoration: BoxDecoration(
-            color: i == index ? color : color.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(3),
-          ),
+          decoration: BoxDecoration(color: i == index ? color : color.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(3)),
         ),
     ],
   );

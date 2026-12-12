@@ -104,36 +104,36 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final muted = cream.withValues(alpha: 0.65);
+    const muted = creamMuted;
     final store = StoreScope.of(context);
     final (lat, lng) = (store.lat, store.lng);
 
     final Widget body;
     if (lat == null || lng == null) {
-      body = Glass(
-        progress: 0,
-        child: LocationAccess(ink: cream, muted: muted, accent: gold, explanation: l.locationWhyQibla),
-      );
+      body = Glass(progress: 0, child: LocationAccess(explanation: l.locationWhyQibla));
     } else if (_noSensor) {
       body = Glass(
         progress: 0,
         child: Text(l.qiblaNoCompass, style: TextStyle(color: muted, height: 1.4)),
       );
     } else if (_heading == null || !_declinationReady) {
-      body = const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: gold)));
+      body = const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(child: CircularProgressIndicator(color: gold)),
+      );
     } else {
       final heading = (_heading! + _declination + 360) % 360; // from true north
       final qibla = qiblaBearing(lat, lng);
       final km = qiblaDistanceKm(lat, lng);
       body = Column(
         children: [
-          SizedBox(
-            width: 260,
-            height: 260,
-            child: CustomPaint(painter: _CompassPainter((qibla - heading) * pi / 180, cream, cream)),
-          ),
+          SizedBox(width: 260, height: 260, child: CustomPaint(painter: _CompassPainter((qibla - heading) * pi / 180))),
           const SizedBox(height: 20),
-          Text(l.qiblaTurn, textAlign: TextAlign.center, style: TextStyle(color: muted, height: 1.4)),
+          Text(
+            l.qiblaTurn,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, height: 1.4),
+          ),
           const SizedBox(height: 14),
           Text(
             l.qiblaInfo(qibla.round(), context.dist(km * 1000)),
@@ -145,7 +145,6 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      backgroundColor: night,
       appBar: AppBar(
         backgroundColor: night,
         foregroundColor: cream,
@@ -178,11 +177,9 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
 
 /// The dial, its ticks every 30°, and the arrow turned by [angle] (radians; straight up is the Qibla).
 class _CompassPainter extends CustomPainter {
-  _CompassPainter(this.angle, this.ink, this.dot);
+  _CompassPainter(this.angle);
 
   final double angle;
-  final Color ink;
-  final Color dot;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -195,20 +192,16 @@ class _CompassPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = ink.withValues(alpha: 0.5),
+        ..color = cream.withValues(alpha: 0.5),
     );
     final tick = Paint()
       ..strokeWidth = 2
-      ..color = ink.withValues(alpha: 0.5);
+      ..color = cream.withValues(alpha: 0.5);
     for (var deg = 0; deg < 360; deg += 30) {
       final a = deg * pi / 180;
-      canvas.drawLine(
-        Offset(c.dx + r * sin(a), c.dy - r * cos(a)),
-        Offset(c.dx + (r - 10) * sin(a), c.dy - (r - 10) * cos(a)),
-        tick,
-      );
+      canvas.drawLine(Offset(c.dx + r * sin(a), c.dy - r * cos(a)), Offset(c.dx + (r - 10) * sin(a), c.dy - (r - 10) * cos(a)), tick);
     }
-    canvas.drawCircle(c, 3, Paint()..color = dot.withValues(alpha: 0.5));
+    canvas.drawCircle(c, 3, Paint()..color = cream.withValues(alpha: 0.5));
     canvas
       ..save()
       ..translate(c.dx, c.dy)

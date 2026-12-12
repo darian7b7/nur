@@ -5,7 +5,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show LocationServiceDisabledException;
 import 'package:nur/core/hijri.dart';
+import 'package:nur/core/home_habits.dart';
 import 'package:nur/core/light.dart';
 import 'package:nur/core/moon.dart';
 import 'package:nur/core/quran_refs.dart';
@@ -13,6 +15,7 @@ import 'package:nur/core/signs.dart';
 import 'package:nur/core/qibla.dart';
 import 'package:nur/core/sun_times.dart';
 import 'package:nur/core/walk_timeline.dart';
+import 'package:nur/clock.dart';
 import 'package:nur/credit_log.dart';
 import 'package:nur/core/widget_theme.dart';
 import 'package:nur/home_screen_widget.dart';
@@ -88,9 +91,35 @@ class FakeLocation implements LocationSource {
   Future<({double accuracyM, DateTime at, double lat, double lng})?> lastKnown() async => permitted ? last : null;
 }
 
-/// The place check, answering with [fix] (null: no fix).
+/// The place check, answering with [fix] (null: no fix). [known]: the phone's last known position
+/// (another app's, say); a check's own fix becomes it.
+/// The real gate, with the phone's positions from [phone].
+class _TestGate extends LocationGate {
+  _TestGate(this.phone);
+
+  final StreamController<LocationFix> phone;
+  LocationFix? known;
+  int listens = 0;
+  bool listening = false;
+
+  @override
+  Future<bool> precisionAvailable() async => true;
+
+  @override
+  Future<LocationFix?> lastKnown() async => known;
+
+  @override
+  Stream<LocationFix> positions() {
+    listens++;
+    listening = true;
+    phone.onCancel = () => listening = false;
+    return phone.stream;
+  }
+}
+
 class FakeGate extends LocationGate {
   LocationFix? fix;
+  LocationFix? known;
   int reads = 0;
   bool precise = true;
 
@@ -98,11 +127,16 @@ class FakeGate extends LocationGate {
   Future<bool> precisionAvailable() async => precise;
 
   @override
-  Future<LocationFix?> read() async {
+  Future<LocationFix?> peek() async => precise ? known : null;
+
+  @override
+  Future<LocationFix?> read({bool Function(LocationFix fix)? settles}) async {
     reads++;
+    before = precise ? known : null;
     for (var i = 0; i < 20; i++) {
       await Future<void>.value(); // a fix takes a moment, as on the phone
     }
+    if (fix != null) known = fix;
     return fix;
   }
 }
@@ -116,9 +150,11 @@ class FakeSteps implements Steps {
   bool counterAsked = false;
   bool allowWhenAsked = true;
 
-  /// Health Connect's past days, and its step records (null: none to read).
+  /// Health Connect's past days, and its step records (null: none to read; [recordsFail]: reading
+  /// them breaks).
   Map<String, int> history = {};
   List<(DateTime, DateTime, int)>? records;
+  bool recordsFail = false;
 
   @override
   Future<int?> today() async => isConnected ? todaySteps : null;
@@ -127,7 +163,10 @@ class FakeSteps implements Steps {
   Future<int?> stepsOn(DateTime day) async => isConnected ? history[Store.dayKey(day)] ?? 0 : null;
 
   @override
-  Future<List<(DateTime, DateTime, int)>?> stepRecords(DateTime start, DateTime end) async => isConnected ? records : null;
+  Future<List<(DateTime, DateTime, int)>?> stepRecords(DateTime start, DateTime end) async {
+    if (recordsFail) throw StateError('Health Connect broke');
+    return isConnected ? records : null;
+  }
 
   @override
   Future<bool> connect() async => isConnected = true;
@@ -143,6 +182,20 @@ class FakeSteps implements Steps {
 
   @override
   Future<bool> connected() async => isConnected;
+
+  /// Activity recognition: on or off, and what it saw.
+  bool walkDetectionOn = false;
+  List<OnFootEvent> onFoot = [];
+
+  @override
+  Future<bool> walkDetection(bool on) async {
+    if (!on) onFoot = []; // like WalkDetection.kt: off forgets what it saw
+    return walkDetectionOn = on;
+  }
+
+  @override
+  Future<({DateTime? since, List<OnFootEvent> events})?> walkEvents() async =>
+      walkDetectionOn ? (since: Clock.now().subtract(const Duration(days: 1)), events: onFoot) : null;
 
   @override
   Stream<int> live() {
@@ -160,10 +213,12 @@ class FakeReminder implements Reminder {
   Future<bool> requestPermission() async => true;
 
   List<String> lines = [];
+  String? channel;
 
   @override
-  Future<void> plan(int? at, {required bool skipToday, required String title, required List<String> lines}) async {
+  Future<void> plan(int? at, {required bool skipToday, required String title, required List<String> lines, required String channel}) async {
     this.lines = lines;
+    this.channel = channel;
     this.at = at;
     skippedToday = skipToday;
   }
@@ -229,7 +284,8 @@ Future<(Store, FakeSteps)> pump(
     steps: s,
     saved: welcomed
         ? {
-            'nur.v1': jsonEncode({'welcomed': true}),
+            // "At home now? Pin it" answered: these screens are about the rest (it has its own tests).
+            'nur.v1': jsonEncode({'welcomed': true, 'placesHintDay': 'done'}),
           }
         : {},
   );
@@ -251,6 +307,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadTestContent);
   setUpAll(() => Store.justAddedShownFor = Duration.zero); // no count-up timers left behind
+  // The steps' logic depends on where midnight is: the tests run at 15:00 on today's date (the clock
+  // still moves), whatever the hour and time zone they are started in.
+  setUpAll(() {
+    final real = DateTime.now();
+    final offset = DateTime(real.year, real.month, real.day, 15).difference(real);
+    Clock.debugNow = () => DateTime.now().add(offset);
+  });
+  tearDownAll(() => Clock.debugNow = DateTime.now);
 
   group('widgets and location', () {
     test('location: allowed in the phone shows as allowed after a restart too', () async {
@@ -269,31 +333,35 @@ void main() {
       await s.setRemindAfterDawn(true);
       expect(s.remindAtNow(DateTime(2026, 12, 9)), 17 * 60, reason: 'no place yet: the time chosen');
       await s.allowLocation();
-      expect(s.remindAtNow(DateTime(2026, 12, 9)), 12 * 60 + 38, reason: 'Dhuhr is 12:28 there that day');
+      // Dhuhr is 12:28 there that day (11:28 UTC): on this phone's clock, whatever its zone.
+      final dhuhr = DateTime.utc(2026, 12, 9, 11, 28).toLocal();
+      expect(s.remindAtNow(DateTime(2026, 12, 9)), closeTo((dhuhr.hour * 60 + dhuhr.minute + 10) % (24 * 60), 1));
     });
 
     test('the sun and the moon as on the phone (Aachen)', () {
       const lat = 50.86456, lng = 6.15472;
-      // New moon on 9 December 2026: hardly lit, below the horizon at 17:48.
-      final dec9 = DateTime(2026, 12, 9, 17, 48);
+      // New moon on 9 December 2026: hardly lit, below the horizon at 17:48 (Aachen's time, 16:48 UTC).
+      final dec9 = DateTime.utc(2026, 12, 9, 16, 48);
       expect(litFraction(moonPhase(dec9)), lessThan(0.01));
       expect(moonView(dec9, lat, lng).altitude, closeTo(-11.8, 0.5));
       // Full on 24 December, high at midnight; first quarter lit on the right (shadow to the left).
-      expect(litFraction(moonPhase(DateTime(2026, 12, 24))), greaterThan(0.99));
-      expect(moonView(DateTime(2026, 12, 24), lat, lng).altitude, closeTo(65.6, 0.5));
-      expect(sin(moonView(DateTime(2026, 12, 17, 18), lat, lng).tilt), lessThan(-0.9));
+      final dec24 = DateTime.utc(2026, 12, 23, 23); // midnight in Aachen
+      expect(litFraction(moonPhase(dec24)), greaterThan(0.99));
+      expect(moonView(dec24, lat, lng).altitude, closeTo(65.6, 0.5));
+      expect(sin(moonView(DateTime.utc(2026, 12, 17, 17), lat, lng).tilt), lessThan(-0.9));
       // The sky: night below -18°, day from 10°; the sun's height on 15 March 2027 at noon.
       expect(daylightFloor(-20), 0);
       expect(daylightFloor(-0.833), 0.62);
       expect(daylightFloor(20), 1);
-      final noon = sunElevationAt(DateTime(2027, 3, 15, 12), lat, lng);
+      final noon = sunElevationAt(DateTime.utc(2027, 3, 15, 11), lat, lng);
       expect(0.64 - sunHeight(noon) * 0.36, closeTo(0.425, 0.005));
     });
 
     test('the hours of the day: the last third of the night is night, until Fajr', () {
       const lat = 50.86456, lng = 6.15472;
       final t = prayerTimesFor(DateTime(2026, 12, 10), lat, lng)!;
-      final (third, fajr) = lastThirdOfNightFor(DateTime(2026, 12, 10, 4), lat, lng)!;
+      // Two hours before Fajr (on any phone's clock: 4:30 in Aachen, the afternoon on UTC+14).
+      final (third, fajr) = lastThirdOfNightFor(t.fajr.subtract(const Duration(hours: 2)), lat, lng)!;
       expect(fajr, t.fajr);
       expect(hourOf(third.add(const Duration(minutes: 1)), t), 'night');
       expect(hourOf(t.fajr.subtract(const Duration(minutes: 1)), t), 'night', reason: 'just before Fajr');
@@ -312,7 +380,7 @@ void main() {
       final s = await store(steps: steps);
       await s.allowLocation();
       final t = s.todaySunTimes!;
-      final hour = hourOf(DateTime.now(), t);
+      final hour = hourOf(Clock.now(), t);
       final found = <Light>[];
       s.onFound = found.addAll;
       s.checkAccess();
@@ -328,7 +396,7 @@ void main() {
       if (hour == null) {
         expect(ofHour, isEmpty, reason: 'between Dhuhr and Asr there is none');
       } else {
-        expect(ofHour.single.id, hourLightFor(hour, DateTime.now(), {})!.id);
+        expect(ofHour.single.id, hourLightFor(hour, Clock.now(), {})!.id);
         expect(s.found, contains(ofHour.single.id));
       }
     });
@@ -338,6 +406,11 @@ void main() {
       expect(hijriDate(DateTime(2026, 2, 18)), (day: 1, month: 9, year: 1447));
       expect(hijriMonthName(9, 'en'), 'Ramadan');
       expect(hijriMonthName(9, 'ar'), 'رمضان');
+      expect(hijriMonthName(9, 'ru'), 'Рамадан');
+      expect(hijriMonthName(10, 'de'), 'Schawwal');
+      for (var m = 1; m <= 12; m++) {
+        expect(hijriMonthName(m, 'ru'), matches(RegExp(r'^[а-яА-ЯёЁ -]+$')), reason: 'month $m');
+      }
     });
 
     test('a long press on Settings replays the welcome at the next start', () async {
@@ -356,7 +429,7 @@ void main() {
       expect(last.label, "TODAY'S LIGHT");
       expect(last.distance, '1.5 km');
       expect(last.sub, 'of 2 km');
-      expect(last.day, Store.dayKey(DateTime.now()));
+      expect(last.day, Store.dayKey(Clock.now()));
       final count = widgets.updates.length;
       s.setTodaySteps(2000);
       expect(widgets.updates.length, count, reason: 'nothing changed: nothing written');
@@ -377,7 +450,7 @@ void main() {
       expect(on.lat, 50.86456);
       final p = widgets.prayerUpdates.last;
       expect(p.on, isTrue);
-      expect(p.rows.map((r) => r.$1), ['Fajr', DateTime.now().weekday == DateTime.friday ? "Jumu'ah" : 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
+      expect(p.rows.map((r) => r.$1), ['Fajr', Clock.now().weekday == DateTime.friday ? "Jumu'ah" : 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
       expect(p.rows.every((r) => RegExp(r'^\d\d:\d\d$').hasMatch(r.$2)), isTrue);
       expect(p.tomorrowFajr, isNotNull);
     });
@@ -388,7 +461,7 @@ void main() {
       await s.allowLocation();
       final kept = (s.lat, s.lng);
       Future<void> seen(double lat, double lng, {double acc = 50, Duration ago = Duration.zero}) async {
-        loc.last = (accuracyM: acc, at: DateTime.now().subtract(ago), lat: lat, lng: lng);
+        loc.last = (accuracyM: acc, at: Clock.now().subtract(ago), lat: lat, lng: lng);
         await s.followLocation();
       }
 
@@ -414,16 +487,196 @@ void main() {
     });
   });
 
+  group('walk detection (activity recognition)', () {
+    final t0 = DateTime(2026, 12, 9, 14);
+    DateTime at(int m) => t0.add(Duration(minutes: m));
+    final end = at(180);
+
+    test('a 20-minute walk in three hours: 20 minutes at 110, the rest was not', () {
+      final f = onFootSteps(t0, end, 3000, [(at(30), OnFoot.walkStart), (at(50), OnFoot.walkEnd)])!;
+      expect(f.steps, 2200);
+      expect(f.stretches, [(at(30), at(50))]);
+    });
+
+    test('never more than the steps; running at 160; walking into running is one stretch', () {
+      expect(onFootSteps(t0, end, 1000, [(at(30), OnFoot.walkStart), (at(50), OnFoot.walkEnd)])!.steps, 1000);
+      final f = onFootSteps(t0, end, 9000, [
+        (at(10), OnFoot.walkStart),
+        (at(20), OnFoot.walkEnd),
+        (at(20), OnFoot.runStart),
+        (at(30), OnFoot.runEnd),
+      ])!;
+      expect(f.steps, 10 * 110 + 10 * 160);
+    });
+
+    test('short stretches are not walks; none seen is null (the other rules decide)', () {
+      expect(onFootSteps(t0, end, 900, [(at(30), OnFoot.walkStart), (at(33), OnFoot.walkEnd)]), isNull);
+      expect(onFootSteps(t0, end, 900, []), isNull);
+    });
+
+    test('a walk not yet ended lasts until now; a missed end at most two hours; only inside the window', () {
+      expect(onFootSteps(t0, end, 9000, [(at(170), OnFoot.walkStart)])!.steps, 1100, reason: 'still walking at the end');
+      expect(onFootSteps(t0, at(600), 99999, [(at(0), OnFoot.walkStart)])!.steps, 120 * 110);
+      expect(
+        onFootSteps(at(60), end, 9000, [(at(30), OnFoot.walkStart), (at(70), OnFoot.walkEnd)])!.steps,
+        1100,
+        reason: 'its last 10 minutes',
+      );
+      expect(onFootSteps(t0, end, 9000, [(at(20), OnFoot.walkEnd), (at(30), OnFoot.walkStart), (at(40), OnFoot.walkEnd)])!.steps, 1100);
+    });
+
+    test('codes from WalkDetection.kt', () {
+      expect(
+        [for (var c = 0; c <= 5; c++) onFootFromCode(c)],
+        [null, OnFoot.walkStart, OnFoot.walkEnd, OnFoot.runStart, OnFoot.runEnd, null],
+      );
+    });
+  });
+
+  group('home habits (steps Nūr didn\'t see, after you were home)', () {
+    final d = DateTime(2026, 12, 9);
+    DateTime at(int h, [int m = 0]) => DateTime(d.year, d.month, d.day, h, m);
+
+    test('awake minutes leave out midnight to 06:00, across days too', () {
+      expect(awakeMinutes(at(14), at(17)), 180);
+      expect(awakeMinutes(at(2), at(7)), 60);
+      expect(awakeMinutes(at(22), DateTime(2026, 12, 10, 8)), 120 + 120, reason: '22–24 and 06–08');
+      expect(awakeMinutes(at(17), at(14)), 0);
+    });
+
+    test('a walking pace all along is a walk; your usual steps are not asked about; more is', () {
+      final h = HomeHabits();
+      expect(judgeUnseen(1500, at(14), at(14, 15), h).verdict, UnseenVerdict.walk, reason: '100 a minute for 15 min');
+      expect(judgeUnseen(500, at(14), at(14, 5), h).verdict, isNot(UnseenVerdict.walk), reason: 'too short to tell a pace');
+      expect(judgeUnseen(800, at(11), at(15), h).verdict, UnseenVerdict.house, reason: '480 usual in 4 h + 500');
+      expect(judgeUnseen(1000, at(11), at(15), h).verdict, UnseenVerdict.ask);
+      expect(judgeUnseen(700, at(0), at(6), h).verdict, UnseenVerdict.ask, reason: 'at night nothing is usual');
+    });
+
+    test('learning: a little at a time, never past 6 a minute; a treadmill sets the pace, not the usual', () {
+      final h = HomeHabits();
+      expect(h.rate, HomeHabits.defaultRate);
+      h.add(at(12), at(15), 1400, answered: true);
+      expect(h.rate, closeTo((1400 + 720) / 540, 1e-9));
+      for (var i = 0; i < 20; i++) {
+        h.add(at(12), at(15), 5000, now: at(15));
+      }
+      expect(h.rate, HomeHabits.maxRate);
+      final t = HomeHabits()..add(at(7), at(7, 30), 3000, answered: true); // 100 a minute "at home"
+      expect(t.rate, HomeHabits.defaultRate, reason: 'not your usual steps');
+      expect(t.homePace, 100);
+      expect(judgeUnseen(1500, at(14), at(14, 15), t).verdict, isNot(UnseenVerdict.walk));
+      expect(judgeUnseen(1800, at(14), at(14, 15), t).verdict, UnseenVerdict.walk, reason: '120 a minute: faster than at home');
+    });
+
+    test('kept 21 days, saved and read back; damaged samples are left out', () {
+      final h = HomeHabits()
+        ..add(at(12), at(15), 600, now: at(15))
+        ..add(DateTime(2026, 12, 30, 16), DateTime(2026, 12, 30, 18), 900, answered: true, now: DateTime(2026, 12, 31));
+      expect(h.samples, hasLength(1), reason: 'the 9th is older than 21 days on the 31st');
+      final back = HomeHabits.fromJson(
+        jsonDecode(
+          jsonEncode([
+            ...h.toJson(),
+            {'at': 'x'},
+            {'at': 1, 'steps': 5, 'min': 10, 'total': 2},
+          ]),
+        ),
+      );
+      expect(back.samples, hasLength(1));
+      expect(back.samples.single.answered, isTrue);
+      expect(back.rate, h.rate);
+      expect(HomeHabits.fromJson('damaged').samples, isEmpty);
+    });
+  });
+
   group('outdoor filter (as in the 0.0.5 credit log)', () {
     const home = Place(id: 'p-home', lat: 50.86456, lng: 6.15472, radiusM: 100, name: 'Home');
-    LocationFix fixAt(double metresNorth, {double acc = 10}) => LocationFix(50.86456 + metresNorth / 111195, 6.15472, acc, DateTime.now());
+    LocationFix fixAt(double metresNorth, {double acc = 10}) => LocationFix(50.86456 + metresNorth / 111195, 6.15472, acc, Clock.now());
 
-    test('HOME and OUT by the whole accuracy circle', () {
+    test('HOME inside by half the accuracy, OUT by the whole accuracy circle', () {
       expect(decide(fixAt(2, acc: 7), [home]), AtPlace.home);
       expect(decide(fixAt(150, acc: 24), [home]), AtPlace.out);
       expect(decide(fixAt(90, acc: 24), [home]), AtPlace.unknown, reason: 'could be inside or out');
       expect(decide(fixAt(2, acc: 600), [home]), AtPlace.unknown, reason: 'too coarse for HOME');
       expect(decide(fixAt(2), []), AtPlace.unknown);
+      // 12.12, at home with GPS alone (no Wi-Fi, no mobile data): these stayed UNKNOWN.
+      expect(decide(fixAt(49, acc: 69), [home]), AtPlace.home);
+      expect(decide(fixAt(36, acc: 102), [home]), AtPlace.home);
+      expect(decide(fixAt(80, acc: 69), [home]), AtPlace.unknown, reason: 'near the edge with a rough fix');
+      expect(decide(fixAt(1333, acc: 22), [home]), AtPlace.out);
+      expect(decide(fixAt(160, acc: 69), [home]), AtPlace.unknown, reason: 'OUT needs all of the circle outside');
+    });
+
+    group('reading a fix without mobile data or Wi-Fi', () {
+      late StreamController<LocationFix> phone;
+      late _TestGate gate;
+      setUp(() {
+        phone = StreamController<LocationFix>();
+        gate = _TestGate(phone);
+      });
+      tearDown(() => LocationGate.wait = const Duration(seconds: 90));
+      bool settles(LocationFix f) => decide(f, [home]) != AtPlace.unknown;
+
+      test('a rough first fix (GPS still searching) does not end it: the GPS fix after does', () async {
+        final read = gate.read(settles: settles);
+        await pumpEventQueue();
+        phone.add(fixAt(1333, acc: 1800)); // cell towers
+        await pumpEventQueue();
+        expect(gate.listening, isTrue, reason: 'still following');
+        phone.add(fixAt(1333, acc: 22)); // GPS
+        expect((await read)!.accuracy, 22);
+        expect(gate.listening, isFalse, reason: 'GPS off again');
+        expect(gate.listens, 1, reason: 'one request all along: GPS keeps searching');
+      });
+
+      test('nothing settles it in time: the most accurate fix, then GPS off', () async {
+        LocationGate.wait = const Duration(milliseconds: 50);
+        final read = gate.read(settles: settles);
+        await pumpEventQueue();
+        phone
+          ..add(fixAt(80, acc: 90))
+          ..add(fixAt(80, acc: 69))
+          ..add(fixAt(80, acc: 120));
+        final f = await read;
+        expect(f!.accuracy, 69);
+        expect(decide(f, [home]), AtPlace.unknown);
+        expect(gate.listening, isFalse);
+      });
+
+      test('no fix at all: none; old positions are no fix', () async {
+        LocationGate.wait = const Duration(milliseconds: 50);
+        final read = gate.read(settles: settles);
+        await pumpEventQueue();
+        phone.add(LocationFix(50.87, 6.15472, 10, Clock.now().subtract(const Duration(minutes: 28))));
+        expect(await read, isNull);
+        expect(gate.listening, isFalse);
+      });
+
+      test('a fresh last known position that settles it: no GPS at all', () async {
+        gate.known = fixAt(1333, acc: 15);
+        expect((await gate.read(settles: settles))!.accuracy, 15);
+        expect(gate.listens, 0);
+        expect(gate.before, gate.known);
+      });
+
+      test('location off meanwhile: ends at once with what it has', () async {
+        final read = gate.read(settles: settles);
+        await pumpEventQueue();
+        phone
+          ..add(fixAt(80, acc: 90))
+          ..addError(const LocationServiceDisabledException());
+        expect((await read)!.accuracy, 90);
+      });
+
+      test('to pin a place: within 50 m', () async {
+        final read = gate.read();
+        await pumpEventQueue();
+        phone
+          ..add(fixAt(0, acc: 102))
+          ..add(fixAt(0, acc: 40));
+        expect((await read)!.accuracy, 40);
+      });
     });
 
     Future<(Store, FakeSteps, FakeGate)> outdoorStore() async {
@@ -461,19 +714,19 @@ void main() {
       // 07:18: a walk while Nūr was closed, no step timeline. You're outside when Nūr opens.
       await CreditLog.clear();
       gate.fix = fixAt(607, acc: 24);
-      s.seenAt = DateTime.now().subtract(const Duration(seconds: 1009)); // steps last seen 1009s ago
+      s.seenAt = Clock.now().subtract(const Duration(seconds: 1009)); // steps last seen 1009s ago
       steps.todaySteps = 13 + 773;
       await s.refresh();
       await pumpEventQueue(times: 50);
       expect((await CreditLog.read()).reversed.map((l) => l.substring(16)).toList(), [
         startsWith('HELD +773: not watched live, after a HOME check'),
-        "ASK +773: the step timeline can't tell yet — counted if the next check says OUT, asked about if HOME",
+        startsWith("WAIT +773: the step timeline can't tell yet — counted if the next check says OUT; at home, Health Connect has until "),
         startsWith('CHECK → OUT (fix ±24 m, '),
         matches(RegExp(r'^COUNTED \+773 by OUT fix — batch \d\d:\d\d–\d\d:\d\d, starts \d+ min before the fix$')),
       ]);
       expect(s.pendingBatches, isEmpty);
       expect(s.placeState, AtPlace.out);
-      expect(s.outdoorStepsPerDay[Store.dayKey(DateTime.now())], 773);
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 773);
       expect(s.todayMetres, metresFor(773, 75));
       expect(s.stepsToday, 786, reason: 'the total still has every step');
     });
@@ -482,7 +735,7 @@ void main() {
       final (s, steps, gate) = await outdoorStore();
       gate.fix = fixAt(2, acc: 7);
       await s.refreshPlaceState(); // HOME
-      final now = DateTime.now();
+      final now = Clock.now();
       final start = DateTime(now.year, now.month, now.day);
       steps.records = [
         for (var m = 0; m < 6; m++) (start.add(Duration(minutes: m)), start.add(Duration(minutes: m + 1)), 100), // 6 min walking
@@ -500,7 +753,7 @@ void main() {
       final (s, steps, gate) = await outdoorStore();
       String tail(String l) => l.substring(16);
       Future<List<String>> log() async => (await CreditLog.read()).reversed.map(tail).toList();
-      final today = Store.dayKey(DateTime.now());
+      final today = Store.dayKey(Clock.now());
 
       // 15:36: out, 4.8 km from home.
       gate.fix = fixAt(4756, acc: 52);
@@ -509,7 +762,7 @@ void main() {
 
       // 16:04:56: Nūr opens; the steps began right after that OUT check (1667 s ago both): counted.
       await CreditLog.clear();
-      final checked = DateTime.now().subtract(const Duration(seconds: 1667));
+      final checked = Clock.now().subtract(const Duration(seconds: 1667));
       s.lastPlaceCheckAt = checked;
       s.seenAt = checked;
       gate.fix = fixAt(404, acc: 14);
@@ -523,8 +776,8 @@ void main() {
 
       // 16:16:53: the walk home, seen 714 s ago, the OUT check 709 s ago: counted at once.
       await CreditLog.clear();
-      s.seenAt = DateTime.now().subtract(const Duration(seconds: 714));
-      s.lastPlaceCheckAt = DateTime.now().subtract(const Duration(seconds: 709));
+      s.seenAt = Clock.now().subtract(const Duration(seconds: 714));
+      s.lastPlaceCheckAt = Clock.now().subtract(const Duration(seconds: 709));
       gate.fix = fixAt(3, acc: 19); // home now
       steps.todaySteps = 51 + 1166;
       await s.refresh();
@@ -539,8 +792,8 @@ void main() {
 
       // 16:16:55: steps at the door, the last check long ago: held, then dropped by the HOME check.
       await CreditLog.clear();
-      s.lastPlaceCheckAt = DateTime.now().subtract(const Duration(seconds: 711));
-      s.seenAt = DateTime.now();
+      s.lastPlaceCheckAt = Clock.now().subtract(const Duration(seconds: 711));
+      s.seenAt = Clock.now();
       s.lastVerdict = AtPlace.out; // the 16:05 OUT check was the last word before the walk home
       s.placeState = AtPlace.out;
       steps.todaySteps = 51 + 1166 + 106;
@@ -555,8 +808,8 @@ void main() {
 
       // 16:33:45: a few steps at home, just taken: they wait for the check on its way, which drops them.
       await CreditLog.clear();
-      s.lastPlaceCheckAt = DateTime.now().subtract(const Duration(seconds: 650));
-      s.seenAt = DateTime.now().subtract(const Duration(seconds: 14));
+      s.lastPlaceCheckAt = Clock.now().subtract(const Duration(seconds: 650));
+      s.seenAt = Clock.now().subtract(const Duration(seconds: 14));
       steps.todaySteps = 51 + 1166 + 106 + 9;
       await s.refresh();
       await pumpEventQueue(times: 50);
@@ -582,26 +835,77 @@ void main() {
       expect(redraws, greaterThan(0), reason: 'Diagnostics redraws with the new check');
     });
 
-    test('the "pin a place" hint: after three days at the goal, until dismissed', () async {
-      final now = DateTime.now();
+    group('"At home now? Pin it": asked once', () {
+      final now = Clock.now();
       String daysAgo(int d) => Store.dayKey(DateTime(now.year, now.month, now.day - d));
-      final s = await store(
+      Future<Store> installed(int daysAgo_, {Map<String, Object?> more = const {}}) => store(
         saved: {
           'nur.v1': jsonEncode({
             'welcomed': true,
-            'goal': 2000,
-            'days': {daysAgo(1): 2100, daysAgo(2): 2500},
+            'steps': {'installDay': daysAgo(daysAgo_)},
+            ...more,
           }),
         },
       );
-      s.setTodaySteps(1000);
-      expect(s.showPlacesHint, isFalse, reason: 'two days at the goal');
-      s.setTodaySteps(3000); // today too: three
-      expect(s.showPlacesHint, isTrue);
-      s.placesHintDone();
-      expect(s.showPlacesHint, isFalse);
-      s.setTodaySteps(3500);
-      expect(s.showPlacesHint, isFalse, reason: 'once dismissed, never again');
+
+      test('not while Nūr is new; from the third day, until answered', () async {
+        var s = await store(); // installed today
+        s.setTodaySteps(1000);
+        expect(s.showPlacesHint, isFalse, reason: 'the first day');
+        s = await installed(1);
+        s.setTodaySteps(1000);
+        expect(s.showPlacesHint, isFalse, reason: 'the second day');
+        s = await installed(2);
+        s.setTodaySteps(1000);
+        expect(s.showPlacesHint, isTrue, reason: 'the third day');
+        s = await installed(4, more: {'placesHintDay': daysAgo(2)});
+        s.setTodaySteps(1200);
+        expect(s.showPlacesHint, isTrue, reason: 'not answered yet: still asked');
+      });
+
+      test('"No thanks": never again', () async {
+        final s = await installed(2);
+        s.setTodaySteps(1000);
+        s.placesHintDone();
+        expect(s.showPlacesHint, isFalse);
+        s.setTodaySteps(3500);
+        expect(s.showPlacesHint, isFalse);
+        final again = await store(
+          saved: {
+            'nur.v1': jsonEncode({'welcomed': true, 'placesHintDay': 'done'}),
+          },
+        );
+        again.setTodaySteps(4000);
+        expect(again.showPlacesHint, isFalse, reason: 'also after a restart');
+      });
+
+      test('a place pinned (here or in Settings): never asked, also after unpinning it', () async {
+        final s = await installed(2);
+        s.setTodaySteps(1000);
+        expect(s.showPlacesHint, isTrue);
+        await s.addPlace(const Place(id: 'p', lat: 0, lng: 0, radiusM: 250, name: 'Home'));
+        expect(s.showPlacesHint, isFalse);
+        await s.removePlace('p');
+        s.setTodaySteps(2000);
+        expect(s.showPlacesHint, isFalse);
+        final pinned = await store(
+          places: [const Place(id: 'p', lat: 0, lng: 0, radiusM: 250, name: 'Home')],
+          saved: {
+            'nur.v1': jsonEncode({
+              'welcomed': true,
+              'steps': {'installDay': daysAgo(5)},
+            }),
+          },
+        );
+        pinned.setTodaySteps(1000);
+        expect(pinned.showPlacesHint, isFalse, reason: 'pinned before the third day');
+      });
+
+      test('not with only outdoor walks already on', () async {
+        final s = await installed(3, more: {'countOnlyOutdoor': true});
+        s.setTodaySteps(1000);
+        expect(s.showPlacesHint, isFalse);
+      });
     });
 
     test('10.12 06:31: Health Connect and the step counter report the same walk: counted once', () async {
@@ -633,10 +937,10 @@ void main() {
       await pumpEventQueue();
       steps.live_.add(80000); // the counter, last read out there
       await pumpEventQueue();
-      final before = s.outdoorStepsPerDay[Store.dayKey(DateTime.now())] ?? 0;
+      final before = s.outdoorStepsPerDay[Store.dayKey(Clock.now())] ?? 0;
       s.stopLive();
       // 52 minutes later, home: as on the phone, the counter and the check were last seen back then.
-      final then = DateTime.now().subtract(const Duration(minutes: 52));
+      final then = Clock.now().subtract(const Duration(minutes: 52));
       s
         ..lastPlaceCheckAt = then
         ..seenAt = then;
@@ -655,7 +959,7 @@ void main() {
       s.startLive();
       steps.live_.add(80000 + 1037); // the counter has all of it
       await pumpEventQueue(times: 50);
-      expect(s.outdoorStepsPerDay[Store.dayKey(DateTime.now())], before + 1037, reason: 'the walk home counts, none dropped');
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], before + 1037, reason: 'the walk home counts, none dropped');
       final log = (await CreditLog.read()).reversed.map((l) => l.substring(16)).toList();
       expect(
         log,
@@ -674,7 +978,7 @@ void main() {
       steps.live_.add(10000);
       steps.live_.add(10050);
       await pumpEventQueue();
-      expect(s.outdoorStepsPerDay[Store.dayKey(DateTime.now())], 50);
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 50);
     });
 
     test('the credit log writes the lines as the phone showed them', () async {
@@ -693,7 +997,7 @@ void main() {
       gate.fix = fixAt(11929, acc: 10);
       await s.refreshPlaceState(); // CHECK → OUT
       await CreditLog.clear();
-      final checked = DateTime.now().subtract(const Duration(seconds: 8275));
+      final checked = Clock.now().subtract(const Duration(seconds: 8275));
       s.lastPlaceCheckAt = checked; // as on the phone: the last check 8275 s ago…
       s.seenAt = checked.add(const Duration(seconds: 6)); // …steps last seen 6 s after it
       steps.todaySteps = 1562;
@@ -702,14 +1006,14 @@ void main() {
       final lines = (await CreditLog.read()).reversed.map((l) => l.substring(16)).toList();
       expect(lines.first, startsWith('COUNTED +1562 at once: not watched live, walk began right after an OUT check (steps last seen '));
       expect(lines[1], startsWith('CHECK → OUT (fix ±10 m, '));
-      expect(s.outdoorStepsPerDay[Store.dayKey(DateTime.now())], 1562);
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 1562);
     });
 
-    test('10.12 19:26: Health Connect behind on a walk after a HOME check: asked, then settled by the timeline', () async {
+    test('10.12 19:26: Health Connect behind on a walk after a HOME check: a walking pace all along counts it at once', () async {
       final (s, steps, gate) = await outdoorStore();
       gate.fix = fixAt(2, acc: 18);
       await s.refreshPlaceState(); // 19:08 HOME
-      final left = DateTime.now().subtract(const Duration(minutes: 18));
+      final left = Clock.now().subtract(const Duration(minutes: 18));
       s
         ..lastPlaceCheckAt = left
         ..seenAt = left;
@@ -722,22 +1026,79 @@ void main() {
       await pumpEventQueue(times: 50);
       final log = (await CreditLog.read()).reversed.map((l) => l.substring(16)).toList();
       expect(log, isNot(contains(startsWith('TIMELINE'))), reason: 'not "walking 0" from records without the walk');
-      expect(s.askSteps, 2501, reason: 'the HOME check makes Today ask, not drop the walk');
+      expect(log, contains(startsWith('COUNTED +2501: not watched live, after a HOME check — a walking pace all along (139 a minute')));
+      expect(s.askSteps, 0, reason: '2501 steps in 18 minutes: no question');
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 2501);
 
-      // Health Connect catches up: the next refresh settles it, no answer needed.
+      // Health Connect catches up: nothing counted twice.
       steps.records = [for (var m = 0; m < 18; m++) (left.add(Duration(minutes: m)), left.add(Duration(minutes: m + 1)), 139)];
       await s.refresh();
       await pumpEventQueue(times: 50);
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 2501);
+      expect(s.pendingBatches, isEmpty);
+    });
+
+    test('Health Connect behind on a slower walk: no question while it may catch up; settled when it does', () async {
+      final (s, steps, gate) = await outdoorStore();
+      gate.fix = fixAt(2, acc: 18);
+      await s.refreshPlaceState(); // HOME
+      final left = Clock.now().subtract(const Duration(minutes: 50));
+      s
+        ..lastPlaceCheckAt = left
+        ..seenAt = left;
+      steps
+        ..todaySteps =
+            1200 // 24 a minute over 50 minutes: no walking pace all along
+        ..records = [(left, left.add(const Duration(minutes: 1)), 12)];
+      await CreditLog.clear();
+      await s.refresh();
+      await pumpEventQueue(times: 50);
+      expect(s.askSteps, 0, reason: 'Health Connect has 20 minutes to place them first');
+      expect(s.pendingBatches.single.ask, isTrue);
+      expect(await CreditLog.read(), contains(contains('WAIT +1200: home again — Health Connect has until ')));
+
+      // It catches up: a 10-minute walk and the steps around the house.
+      steps.records = [
+        for (var m = 5; m < 15; m++) (left.add(Duration(minutes: m)), left.add(Duration(minutes: m + 1)), 100),
+        for (var m = 20; m < 50; m += 3) (left.add(Duration(minutes: m)), left.add(Duration(minutes: m + 1)), 20),
+      ];
+      await s.refresh();
+      await pumpEventQueue(times: 50);
       expect(s.askSteps, 0);
-      expect(s.outdoorStepsPerDay[Store.dayKey(DateTime.now())], 2501);
-      expect(await CreditLog.read(), contains(endsWith('TIMELINE +2501: walking 2501, around the house 0 (Health Connect has them now)')));
+      expect(s.pendingBatches, isEmpty);
+      expect(s.outdoorStepsPerDay[Store.dayKey(Clock.now())], 1000, reason: 'the walk, not the steps around the house');
+      expect(
+        await CreditLog.read(),
+        contains(endsWith('TIMELINE +1200: walking 1000, around the house 200 (Health Connect has them now)')),
+      );
+    });
+
+    test('Health Connect never places them: asked once its grace is over', () async {
+      final grace = Store.healthConnectGrace;
+      Store.healthConnectGrace = Duration.zero;
+      addTearDown(() => Store.healthConnectGrace = grace);
+      final (s, steps, gate) = await outdoorStore();
+      gate.fix = fixAt(2, acc: 18);
+      await s.refreshPlaceState(); // HOME
+      final left = Clock.now().subtract(const Duration(minutes: 50));
+      s
+        ..lastPlaceCheckAt = left
+        ..seenAt = left;
+      steps
+        ..todaySteps = 1200
+        ..records = const []; // no app writes step records to Health Connect
+      await s.refresh();
+      await pumpEventQueue(times: 50);
+      await s.refresh();
+      await pumpEventQueue(times: 50);
+      expect(s.askSteps, 1200);
     });
 
     test('no fix for 10 minutes: held steps go to the step timeline; failed checks are one line', () async {
       final (s, steps, gate) = await outdoorStore();
       gate.fix = fixAt(968, acc: 12);
       await s.refreshPlaceState(); // OUT
-      final now = DateTime.now();
+      final now = Clock.now();
       s
         ..lastPlaceCheckAt = now.subtract(const Duration(minutes: 60))
         ..seenAt = now.subtract(const Duration(minutes: 11));
@@ -784,7 +1145,7 @@ void main() {
     });
 
     test('after 48 hours, steps left after a HOME check are dropped; others count', () async {
-      final old = DateTime.now().subtract(const Duration(hours: 50));
+      final old = Clock.now().subtract(const Duration(hours: 50));
       final day = Store.dayKey(old);
       PendingBatch batch(int steps, {bool afterHome = false}) =>
           PendingBatch(day: day, start: old, end: old, steps: steps, afterHome: afterHome);
@@ -802,14 +1163,311 @@ void main() {
       expect(s.outdoorStepsPerDay[day], 300);
     });
 
+    test('a step timeline whose records don\'t begin on the window\'s minute: each step placed once', () {
+      final t0 = DateTime(2026, 12, 9, 7);
+      // 10 minutes walking (1000 steps), then 600 steps around the house in short bursts.
+      final records = [
+        for (var m = 0; m < 10; m++) (t0.add(Duration(minutes: m)), t0.add(Duration(minutes: m + 1)), 100),
+        for (var m = 15; m < 55; m += 2) (t0.add(Duration(minutes: m)), t0.add(Duration(minutes: m + 1)), 30),
+      ];
+      final end = t0.add(const Duration(minutes: 60));
+      for (final off in [0, 1, 30, 59]) {
+        // (A second of the walk can fall in a quiet minute: a step or two either way, never the 600.)
+        expect(walkedSteps(t0.subtract(Duration(seconds: off)), end, 1600, records), closeTo(1000, 5), reason: 'window ${off}s before');
+      }
+    });
+
     test('a step timeline: 4 minutes at 45 a minute is a walk, a few steps are not', () {
       final t0 = DateTime(2026, 12, 9, 7);
       (DateTime, DateTime, int) min(int m, int steps) => (t0.add(Duration(minutes: m)), t0.add(Duration(minutes: m + 1)), steps);
       final t9 = t0.add(const Duration(minutes: 9));
       expect(walkedSteps(t0, t9, 180, [for (var m = 0; m < 4; m++) min(m, 45)]), 180);
       expect(walkedSteps(t0, t9, 25, [min(0, 12), min(5, 13)]), 0);
-      expect(walkedSteps(t0, t9, 900, [(t0, t9, 900)]), isNull, reason: 'too coarse');
+      expect(walkedSteps(t0, t9, 900, [(t0, t9, 900)]), 900, reason: 'nine minutes at 100 a minute: a walk, even in one record');
+      final t3h = t0.add(const Duration(hours: 3));
+      expect(walkedSteps(t0, t3h, 900, [(t0, t3h, 900)]), isNull, reason: 'one record for three hours: too coarse to place');
       expect(walkedSteps(t0, t9, 2501, [min(0, 12), min(5, 13)]), isNull, reason: "Health Connect doesn't have the walk yet");
+    });
+  });
+
+  group('scenarios: how steps count on the move', () {
+    final t0 = DateTime(2026, 12, 11, 12);
+    (DateTime, DateTime, int) min(int m, int steps) => (t0.add(Duration(minutes: m)), t0.add(Duration(minutes: m + 1)), steps);
+    List<(DateTime, DateTime, int)> minutes(List<int> perMinute, [int from = 0]) => [
+      for (final (i, n) in perMinute.indexed)
+        if (n > 0) min(from + i, n),
+    ];
+    int total(List<(DateTime, DateTime, int)> r) => r.fold(0, (s, x) => s + x.$3);
+    DateTime at(int m) => t0.add(Duration(minutes: m));
+
+    test('walking (110 a minute) and running (170 a minute): every step', () {
+      final walk = minutes(List.filled(20, 110));
+      expect(walkedSteps(t0, at(30), total(walk), walk), 2200);
+      final run = minutes(List.filled(25, 170));
+      expect(walkedSteps(t0, at(30), total(run), run), 4250);
+    });
+
+    test('a very slow walk: 30 a minute, steadily, is a walk; a few steps a minute are not', () {
+      final slow = minutes(List.filled(12, 30));
+      expect(walkedSteps(t0, at(15), 360, slow), 360);
+      final pottering = minutes([12, 0, 18, 5, 0, 22, 9, 0, 14, 3]);
+      expect(walkedSteps(t0, at(15), total(pottering), pottering), 0);
+      final chores = minutes(List.filled(12, 25)); // busy at home, but not walking
+      expect(walkedSteps(t0, at(15), 300, chores), 0);
+    });
+
+    test('in a car or a bus: the jolts of the road are short bursts, not a walk', () {
+      final drive = minutes([0, 14, 0, 0, 31, 6, 0, 0, 0, 12, 0, 40, 0, 0, 9, 0, 0, 22, 0, 0, 0, 11, 0, 0, 7, 0, 0, 0, 18, 0]);
+      expect(walkedSteps(t0, at(30), total(drive), drive), 0);
+    });
+
+    test('by train: the walk to the platform counts, the ride does not', () {
+      final trip = [
+        ...minutes(List.filled(8, 105)), // to the station
+        ...minutes([8, 0, 15, 0, 0, 12, 19, 0, 0, 6, 0, 14, 0, 0, 0, 10, 0, 0, 13, 0, 0, 9], 8), // the ride
+        ...minutes(List.filled(6, 100), 30), // from the station
+      ];
+      expect(walkedSteps(t0, at(40), total(trip), trip), 8 * 105 + 6 * 100);
+    });
+
+    test('a flight: the walk through the airport counts, a few steps in the aisle do not', () {
+      final flight = [
+        ...minutes(List.filled(12, 95)),
+        ...minutes([
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          24,
+          18,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ], 12),
+        ...minutes(List.filled(10, 100), 130),
+      ];
+      expect(walkedSteps(t0, at(145), total(flight), flight), 12 * 95 + 10 * 100);
+    });
+
+    test('Samsung Health and Garmin write 10 to 15 minutes at a time: a walk still shows', () {
+      final records = [
+        (at(0), at(15), 1500), // walking
+        (at(15), at(30), 1400),
+        (at(30), at(45), 90), // home
+      ];
+      expect(walkedSteps(t0, at(45), 2990, records), 2900);
+    });
+
+    test('a phone and a watch see the same steps: merged, never added up', () {
+      final phone = minutes(List.filled(10, 23)); // moving around the house
+      final watch = minutes(List.filled(10, 25));
+      final merged = mergeSources(t0, at(10), {'com.phone': phone, 'com.watch': watch})!;
+      expect(total(merged), 250, reason: 'the most either saw, minute by minute');
+      expect(walkedSteps(t0, at(10), 250, merged), 0, reason: 'added up (48 a minute) it would look like a walk');
+
+      final walkPhone = minutes(List.filled(6, 100));
+      final walkWatch = [(at(0), at(6), 610)]; // the watch writes the walk as one record
+      final walk = mergeSources(t0, at(10), {'phone': walkPhone, 'watch': walkWatch})!;
+      expect(walkedSteps(t0, at(10), 610, walk), inInclusiveRange(600, 610));
+      expect(mergeSources(t0, at(10), {'one': walkPhone}), walkPhone, reason: 'one app: its records as they are');
+    });
+
+    test('on a bicycle: speed is not known here, so pedalling the phone counts as steps (as the phone counts them)', () {
+      // Documented limit: a phone in a pocket may count pedal strokes; Nūr takes what the phone counts.
+      final ride = minutes(List.filled(20, 70));
+      expect(walkedSteps(t0, at(20), 1400, ride), 1400);
+    });
+  });
+
+  group('faulty step sensors', () {
+    Future<(Store, FakeSteps)> live() async {
+      final steps = FakeSteps();
+      final s = await store(steps: steps);
+      s.startLive();
+      steps.live_.add(50000);
+      await pumpEventQueue();
+      steps.live_.add(50100);
+      await pumpEventQueue();
+      expect(s.stepsToday, 100);
+      return (s, steps);
+    }
+
+    test('a reading that jumps back is a glitch, not a restart: no phantom steps', () async {
+      final (s, steps) = await live();
+      steps.live_.add(49990); // the sensor misreads once
+      await pumpEventQueue();
+      expect(s.stepsToday, 100, reason: 'not 100 + 49990');
+      steps.live_.add(50120);
+      await pumpEventQueue();
+      expect(s.stepsToday, 120, reason: 'picks up from the last good reading');
+    });
+
+    test('a reading that jumps far ahead is ignored; a sensor that stays there counts on from it', () async {
+      final (s, steps) = await live();
+      steps.live_.add(9000000);
+      await pumpEventQueue();
+      expect(s.stepsToday, 100);
+      steps.live_.add(9000040);
+      await pumpEventQueue();
+      expect(s.stepsToday, 140);
+      expect(await CreditLog.read(), contains(contains('IGNORED counter jump: 50100 → 9000000')));
+    });
+
+    test('broken and repeated readings add nothing', () async {
+      final (s, steps) = await live();
+      steps.live_
+        ..add(-1)
+        ..add(50100)
+        ..add(50100);
+      await pumpEventQueue();
+      expect(s.stepsToday, 100);
+      expect(s.liveCount, 100);
+    });
+
+    test('the walk screen counts from the cleaned count', () async {
+      final (s, steps) = await live();
+      final start = s.liveCount;
+      steps.live_.add(1); // glitch to a tiny number right after a reading: counted as a restart (1 step at most)
+      await pumpEventQueue();
+      steps.live_.add(9999999);
+      await pumpEventQueue();
+      expect(s.liveCount - start, lessThanOrEqualTo(1));
+    });
+
+    test('the first reading of a new day: with Health Connect, last evening is not today', () async {
+      final now = Clock.now();
+      final yesterday = Store.dayKey(DateTime(now.year, now.month, now.day - 1));
+      final steps = FakeSteps()
+        ..isConnected = true
+        ..todaySteps = 1200;
+      final s = await store(
+        steps: steps,
+        saved: {
+          'nur.v1': jsonEncode({
+            'welcomed': true,
+            'steps': {
+              'day': yesterday,
+              'n': 6000,
+              'rawDay': yesterday,
+              'raw': 70000,
+              'rawSteps': 6000,
+              'rawAt': now.subtract(const Duration(hours: 14)).millisecondsSinceEpoch,
+            },
+          }),
+        },
+      );
+      await s.refresh();
+      s.startLive();
+      steps.live_.add(76000); // 6000 since last evening: 4800 of them yesterday
+      await pumpEventQueue();
+      expect(s.stepsToday, 1200, reason: "Health Connect's count, not the 6000 since last evening");
+      steps.live_.add(76050);
+      await pumpEventQueue();
+      expect(s.stepsToday, 1250);
     });
   });
 
@@ -936,16 +1594,60 @@ void main() {
         expect(l.textIn('en'), l.en);
       }
     });
+  });
 
-    test('the English and Arabic language files have the same texts, with the same blanks', () {
-      final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync()) as Map<String, dynamic>;
-      final ar = jsonDecode(File('lib/l10n/app_ar.arb').readAsStringSync()) as Map<String, dynamic>;
-      final keys = en.keys.where((k) => !k.startsWith('@'));
-      expect(ar.keys.where((k) => !k.startsWith('@')).toSet(), keys.toSet());
-      for (final k in keys) {
-        final blanks = RegExp(r'\{(\w+)\}').allMatches(en[k] as String).map((m) => m[1]).toSet();
-        expect(RegExp(r'\{(\w+)\}').allMatches(ar[k] as String).map((m) => m[1]).toSet(), blanks, reason: k);
-        expect((ar[k] as String).trim(), isNotEmpty, reason: k);
+  group('every language', () {
+    final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync()) as Map<String, dynamic>;
+    final keys = en.keys.where((k) => !k.startsWith('@')).toList();
+    Set<String?> blanks(String s) => RegExp(r'\{(\w+)\}').allMatches(s).map((m) => m[1]).toSet();
+    // The same in German: names, units and words German shares with English.
+    // A name, the same in every language.
+    const sameEverywhere = <String>{};
+    const sameInGerman = {
+      'appTitle',
+      'unitM',
+      'unitKm',
+      'cm',
+      'prayerDhuhr',
+      'prayerAsr',
+      'prayerMaghrib',
+      'prayerCountdown',
+      'qibla',
+      'widgetPanel',
+      'placeName',
+      'placeRadius',
+    };
+    // Names that stay in Latin letters inside Arabic and Russian text.
+    final names = RegExp(r'Nūr|Health Connect|Android|Play Store|Oppo|Xiaomi|Huawei|Honor|[a-z]+\.com|Saheeh International|\{\w+\}|%s');
+    for (final (lang, letters) in [('ar', RegExp('[\u0600-\u06FF]')), ('de', null), ('ru', RegExp('[а-яА-ЯёЁ]'))]) {
+      test('$lang: every text of the app is there, with the same blanks, and translated', () {
+        final t = jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync()) as Map<String, dynamic>;
+        expect(t.keys.where((k) => !k.startsWith('@')).toSet(), keys.toSet());
+        for (final k in keys) {
+          final v = t[k] as String;
+          expect(blanks(v), blanks(en[k] as String), reason: k);
+          expect(v.trim(), isNotEmpty, reason: k);
+          if (!sameEverywhere.contains(k) && !(lang == 'de' && sameInGerman.contains(k))) {
+            expect(v, isNot(en[k]), reason: '$lang $k: still English');
+          }
+          if (letters != null && v.replaceAll(names, '').contains(RegExp('[A-Za-z]'))) {
+            fail('$lang $k: Latin letters in "$v"');
+          }
+        }
+      });
+    }
+
+    test('every verse has its German and Russian; a hadith without published German shows the English', () {
+      final cyrillic = RegExp('[а-яА-ЯёЁ]');
+      for (final l in [...allLights, dawn, ...dawnPool, ...why]) {
+        // Only published translations: Bubenheim for the Quran, HadeethEnc for hadith, never by hand.
+        if (l.isQuran) expect(l.de, isNotNull, reason: '${l.id}: no German');
+        expect(l.textIn('de'), l.de ?? l.en, reason: l.id);
+        expect(cyrillic.hasMatch(l.textIn('ru')), isTrue, reason: '${l.id}: no Russian');
+      }
+      for (final s in signs) {
+        expect(s.translationIn('de'), isNot(s.translationIn('en')), reason: '${s.surah}:${s.ayah}: no German');
+        expect(cyrillic.hasMatch(s.translationIn('ru')), isTrue, reason: '${s.surah}:${s.ayah}: no Russian');
       }
     });
   });
@@ -953,11 +1655,11 @@ void main() {
   group('store', () {
     test('steps become metres; each light is found once; the most of the day is kept', () async {
       final s = await store();
-      expect(s.setTodaySteps(500), [pathFor(DateTime.now(), 2000, {}).first.$2]); // 375 m
+      expect(s.setTodaySteps(500), [pathFor(Clock.now(), 2000, {}).first.$2]); // 375 m
       expect(s.setTodaySteps(600), isEmpty);
       expect(s.setTodaySteps(100), isEmpty);
       expect(s.todayMetres, 450, reason: 'a lower reading never takes the day back');
-      expect(s.found.keys, [pathFor(DateTime.now(), 2000, {}).first.$2.id]);
+      expect(s.found.keys, [pathFor(Clock.now(), 2000, {}).first.$2.id]);
     });
 
     test('a hard day: the goal is just outside the door, and it has its own light', () async {
@@ -965,7 +1667,7 @@ void main() {
       s.setHardDay(true);
       expect(s.todayGoal, hardDayMetres);
       final fresh = s.setTodaySteps(300);
-      expect(fresh, contains(hardDayFor(DateTime.now())));
+      expect(fresh, contains(hardDayFor(Clock.now())));
       expect(s.progress, greaterThan(1));
       s.setHardDay(false);
       expect(s.todayGoal, 2000);
@@ -1020,14 +1722,16 @@ void main() {
       final r = FakeReminder();
       final s = await store(reminder: r);
       await s.setReminder(on: true, at: 17 * 60);
-      final morning = DateTime.now().copyWith(hour: 9, minute: 0);
-      final evening = DateTime.now().copyWith(hour: 20, minute: 0);
+      final morning = Clock.now().copyWith(hour: 9, minute: 0);
+      final evening = Clock.now().copyWith(hour: 20, minute: 0);
       expect(s.reminderNext(morning), ReminderNext.today);
       expect(s.reminderNext(evening), ReminderNext.passed);
-      expect(r.lines.first, 'The light is outside. A short walk?');
+      expect(r.lines.first, 'Up for a little walk? Even 5 minutes counts.');
+      expect(r.channel, 'Daily walk reminder');
       s.setLanguage('ar');
       await Future<void>.delayed(Duration.zero);
-      expect(r.lines.first, 'النور في الخارج. مشيٌ قصير؟');
+      expect(r.lines.first, 'ما رأيك بمشي قصير؟ حتى خمس دقائق تُحتسب.');
+      expect(r.channel, 'تذكير يومي بالمشي');
       s.setTodaySteps(5000);
       expect(s.reminderNext(morning), ReminderNext.full);
       await s.setReminder(on: false);
@@ -1045,7 +1749,7 @@ void main() {
       final r = FakeReminder();
       final s = await store(reminder: r);
       s.wentOutInRain();
-      expect(s.found.containsKey(rainFor(DateTime.now()).id), isTrue);
+      expect(s.found.containsKey(rainFor(Clock.now()).id), isTrue);
       await s.setReminder(on: true, at: 18 * 60);
       expect(r.at, 18 * 60);
       expect(r.skippedToday, isFalse);
@@ -1112,7 +1816,7 @@ void main() {
     });
 
     test('the week: seven days, today last', () async {
-      final now = DateTime.now();
+      final now = Clock.now();
       final s = await store(
         saved: {
           'nur.v1': jsonEncode({
@@ -1141,7 +1845,7 @@ void main() {
       await settle(tester, 2);
       await tester.tap(find.text('Connect Health Connect'));
       await settle(tester);
-      expect(find.textContaining('Connected. Steps count also while'), findsOneWidget);
+      expect(find.textContaining('Connected. When your phone or a fitness app saves steps there'), findsOneWidget);
       await tester.runAsync(() => Scrollable.ensureVisible(tester.element(find.widgetWithText(FilledButton, 'Next')), alignment: 0.5));
       await settle(tester, 2);
       await tester.tap(find.widgetWithText(FilledButton, 'Next'));
@@ -1238,7 +1942,7 @@ void main() {
       steps.live_.add(10450); // 337 m: the first light
       await settle(tester);
       expect(find.text('LIGHT FOUND'), findsOneWidget);
-      expect(find.textContaining(pathFor(DateTime.now(), 2000, {})[0].$2.en.substring(0, 30)), findsOneWidget);
+      expect(find.textContaining(pathFor(Clock.now(), 2000, {})[0].$2.en.substring(0, 30)), findsOneWidget);
       steps.live_.add(11400); // 1050 m
       await settle(tester);
       await tester.tap(find.text('Finish walk'));
@@ -1247,9 +1951,9 @@ void main() {
       await tester.tap(find.text('Done'));
       await settle(tester);
       expect(find.text('1.1 km'), findsOneWidget);
-      expect(s.found.keys, containsAll([for (final e in pathFor(DateTime.now(), 2000, {}).take(2)) e.$2.id]));
+      expect(s.found.keys, containsAll([for (final e in pathFor(Clock.now(), 2000, {}).take(2)) e.$2.id]));
       expect(
-        find.textContaining(pathFor(DateTime.now(), 2000, {})[1].$2.en.substring(0, 30)),
+        find.textContaining(pathFor(Clock.now(), 2000, {})[1].$2.en.substring(0, 30)),
         findsOneWidget,
         reason: 'the latest light shows on Today',
       );
@@ -1286,7 +1990,7 @@ void main() {
       await settle(tester);
       expect(find.text('A HARD DAY · JUST STEP OUTSIDE'), findsOneWidget);
       expect(find.text('of 200 m'), findsOneWidget);
-      expect(find.textContaining(hardDayFor(DateTime.now()).en.substring(0, 30)), findsOneWidget);
+      expect(find.textContaining(hardDayFor(Clock.now()).en.substring(0, 30)), findsOneWidget);
       await tester.ensureVisible(find.text('New way'));
       await tester.tap(find.text('New way'));
       await settle(tester);
@@ -1295,7 +1999,7 @@ void main() {
       await settle(tester, 2);
       await tester.tap(find.text('Weather'));
       await settle(tester);
-      expect(find.textContaining(rainFor(DateTime.now()).en.substring(0, 30)), findsOneWidget);
+      expect(find.textContaining(rainFor(Clock.now()).en.substring(0, 30)), findsOneWidget);
       await tester.tap(find.text('Go out in the rain'));
       await settle(tester);
       expect(find.text('WALKING IN THE RAIN'), findsOneWidget);
@@ -1334,7 +2038,7 @@ void main() {
       await tester.tap(find.text('Connect Health Connect'));
       await settle(tester);
       expect(steps.isConnected, isTrue);
-      expect(find.textContaining('Connected. Steps count also while'), findsOneWidget);
+      expect(find.textContaining('Connected. When your phone or a fitness app saves steps there'), findsOneWidget);
       expect(find.text('Remind me to walk'), findsOneWidget);
     });
 
@@ -1401,9 +2105,9 @@ void main() {
       final (s, steps) = await pump(tester);
       s
         ..countOnlyOutdoor = true
-        ..lastPlaceCheckAt = DateTime.now().subtract(const Duration(minutes: 30));
+        ..lastPlaceCheckAt = Clock.now().subtract(const Duration(minutes: 30));
       await tester.runAsync(() => s.addPlace(const Place(id: 'p', lat: 0, lng: 0, radiusM: 100, name: 'Home')));
-      s.seenAt = DateTime.now().subtract(const Duration(minutes: 3));
+      s.seenAt = Clock.now().subtract(const Duration(minutes: 3));
       steps
         ..isConnected = true
         ..todaySteps = 400;
@@ -1478,9 +2182,8 @@ void main() {
           s.setLanguage(lang);
           await settle(tester);
           final ar = lang == 'ar';
+          // The button is always on screen: only the words above it scroll.
           for (final b in ar ? ['ابدأ', 'التالي'] : ['Begin', 'Next']) {
-            await tester.runAsync(() => Scrollable.ensureVisible(tester.element(find.text(b))));
-            await settle(tester, 2);
             await tester.tap(find.text(b));
             await settle(tester);
           }

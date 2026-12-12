@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/light.dart';
+import '../core/qibla.dart';
 import '../credit_log.dart';
 import '../place_gate.dart';
 import '../store.dart';
@@ -16,12 +17,7 @@ Future<void> showDiagnostics(BuildContext context) async {
   final store = StoreScope.of(context);
   await store.refresh(); // and a place check
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => ListenableBuilder(listenable: store, builder: (context, _) => _Diagnostics(store)),
-  );
+  await showNightSheet<void>(context, (_) => ListenableBuilder(listenable: store, builder: (context, _) => _Diagnostics(store)));
 }
 
 class _Diagnostics extends StatelessWidget {
@@ -31,7 +27,7 @@ class _Diagnostics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = cream.withValues(alpha: 0.65);
+    const muted = creamMuted;
     final s = store;
     final now = DateTime.now();
     final today = Store.dayKey(now);
@@ -95,6 +91,15 @@ class _Diagnostics extends StatelessWidget {
           else if (s.noFixSince case final since?)
             row('No fix since', '${now.difference(since).inSeconds}s (no GPS indoors: Wi-Fi helps)'),
           row('Pending batches', '${s.pendingBatches.length} (${s.pendingStepsToday} steps today)'),
+          row('Usual steps at home', '${s.habits.rate.toStringAsFixed(1)}/min · ${(s.habits.minutes / 60).round()} h'),
+          row('Away fixes (48 h)', '${s.awayAt.length}'),
+          FutureBuilder(
+            future: s.walkDetectionState(),
+            builder: (context, snap) => row('Walk detection', switch (snap.data) {
+              null => snap.connectionState == ConnectionState.done ? 'off' : '…',
+              (:final since, :final walks) => since == null ? 'off · $walks walks (48 h)' : 'on · $walks walks (48 h)',
+            }),
+          ),
           FutureBuilder<bool>(
             future: s.locationIsPreciseEnough(),
             builder: (context, snap) => row('Location precision', switch (snap.data) {
@@ -159,6 +164,21 @@ class _Diagnostics extends StatelessWidget {
               ),
               TextButton(onPressed: found == allLights.length ? null : s.debugFindAll, child: const Text('Unlock all lights')),
             ],
+          ),
+          sectionLabel('Premium (dev)'),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: s.premiumUnlocked,
+            onChanged: s.setPremiumUnlocked,
+            activeThumbColor: gold,
+            title: const Text(
+              'Unlock premium features',
+              style: TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              'The night skies in Settings. Off: Today shows Nūr\'s own sky again.',
+              style: TextStyle(color: muted, fontSize: 12, height: 1.35),
+            ),
           ),
           const SizedBox(height: 10),
           Row(

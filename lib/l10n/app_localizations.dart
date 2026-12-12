@@ -79,8 +79,7 @@ abstract class L {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,9 +87,7 @@ abstract class L {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -548,7 +545,7 @@ abstract class L {
   /// No description provided for @onlyStepCount.
   ///
   /// In en, this message translates to:
-  /// **'Only your step count — nothing leaves the phone. Location is optional.'**
+  /// **'Your steps stay on this phone — nothing leaves it. Location is optional.'**
   String get onlyStepCount;
 
   /// No description provided for @start.
@@ -578,7 +575,7 @@ abstract class L {
   /// No description provided for @counterOn.
   ///
   /// In en, this message translates to:
-  /// **'Allowed. Every step counts while Nūr is open.'**
+  /// **'Allowed. Your steps count, also the ones you take while Nūr is closed.'**
   String get counterOn;
 
   /// No description provided for @counterOff.
@@ -596,13 +593,13 @@ abstract class L {
   /// No description provided for @healthConnectOn.
   ///
   /// In en, this message translates to:
-  /// **'Connected. Steps count also while Nūr is closed.'**
+  /// **'Connected. When your phone or a fitness app saves steps there, Nūr also sees when you walked.'**
   String get healthConnectOn;
 
   /// No description provided for @healthConnectOff.
   ///
   /// In en, this message translates to:
-  /// **'Lets Nūr see the steps you took while it was closed, too.'**
+  /// **'Lets Nūr see when you walked while it was closed, and the steps your phone\'s counter missed, such as before a restart.'**
   String get healthConnectOff;
 
   /// No description provided for @connectHealthConnect.
@@ -722,7 +719,7 @@ abstract class L {
   /// No description provided for @dataNote.
   ///
   /// In en, this message translates to:
-  /// **'Everything stays on this phone. Nūr reads only your step count — and, if you choose, your approximate location for prayer times and your Qibla direction, kept as one current place. No account, ever.'**
+  /// **'Everything stays on this phone. Nūr reads only what you allow, and the privacy policy says what, and why. No account, ever.'**
   String get dataNote;
 
   /// No description provided for @privacyPolicy.
@@ -740,7 +737,7 @@ abstract class L {
   /// No description provided for @forgetBody.
   ///
   /// In en, this message translates to:
-  /// **'Your distances and the light you found. Your settings stay.'**
+  /// **'Your distances, the light you found and what Nūr kept about your walks. Your settings and places stay.'**
   String get forgetBody;
 
   /// No description provided for @keep.
@@ -842,43 +839,43 @@ abstract class L {
   /// No description provided for @reminder0.
   ///
   /// In en, this message translates to:
-  /// **'The light is outside. A short walk?'**
+  /// **'Up for a little walk? Even 5 minutes counts.'**
   String get reminder0;
 
   /// No description provided for @reminder1.
   ///
   /// In en, this message translates to:
-  /// **'Even ten minutes outside brightens the day.'**
+  /// **'Fresh air is waiting for you. Shall we go?'**
   String get reminder1;
 
   /// No description provided for @reminder2.
   ///
   /// In en, this message translates to:
-  /// **'So walk among its slopes (67:15). The door is right there.'**
+  /// **'Your walk for today is ready whenever you are.'**
   String get reminder2;
 
   /// No description provided for @reminder3.
   ///
   /// In en, this message translates to:
-  /// **'With hardship will be ease (94:5). Step out for a moment.'**
+  /// **'A short walk now, and the rest of the day feels lighter.'**
   String get reminder3;
 
   /// No description provided for @reminder4.
   ///
   /// In en, this message translates to:
-  /// **'A few steps today. Small and regular is beloved.'**
+  /// **'The sky looks different every day. Come see today\'s.'**
   String get reminder4;
 
   /// No description provided for @reminder5.
   ///
   /// In en, this message translates to:
-  /// **'Whatever the weather, a little light is waiting.'**
+  /// **'Today\'s light is still waiting to be found. A short walk?'**
   String get reminder5;
 
   /// No description provided for @reminder6.
   ///
   /// In en, this message translates to:
-  /// **'Your body has a right over you. Two minutes outside?'**
+  /// **'Rain or sun, a few steps outside will do you good.'**
   String get reminder6;
 
   /// No description provided for @prayerWidgetOnHome.
@@ -1022,7 +1019,7 @@ abstract class L {
   /// No description provided for @locationWhy.
   ///
   /// In en, this message translates to:
-  /// **'Your approximate location, only for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. Off unless you allow it here.'**
+  /// **'Your approximate location, for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.'**
   String get locationWhy;
 
   /// No description provided for @locationWhyQibla.
@@ -1094,7 +1091,7 @@ abstract class L {
   /// No description provided for @stepsLowHelp.
   ///
   /// In en, this message translates to:
-  /// **'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Installing Health Connect from the Play Store also helps.'**
+  /// **'If today\'s steps seem low after a walk with Nūr closed: some phones (Oppo, Xiaomi, Huawei, Honor) stop the step sensor as soon as the screen turns off. In your phone\'s Settings → Battery, allow Nūr to run in the background and switch off any \"power save\" or \"sleep standby\" rule for it. Health Connect also helps: it is in your phone\'s Settings on Android 14 and newer, and in the Play Store on older phones.'**
   String get stepsLowHelp;
 
   /// No description provided for @moreGoal.
@@ -1208,7 +1205,7 @@ abstract class L {
   /// No description provided for @onlyOutdoorNote.
   ///
   /// In en, this message translates to:
-  /// **'When you are at a place you pinned, Nūr still tracks your steps but does not count them toward today\'s outdoor walk. Your places and walk data stay on this device and can be deleted anytime.'**
+  /// **'When you are at a place you pinned, Nūr still counts your steps, but not toward today\'s outdoor walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.'**
   String get onlyOutdoorNote;
 
   /// No description provided for @placesNote.
@@ -1388,14 +1385,44 @@ abstract class L {
   /// No description provided for @placesHint.
   ///
   /// In en, this message translates to:
-  /// **'Pin a place to separate indoor steps from walks'**
+  /// **'At home now? Pin it, so steps around the house don\'t count as walks.'**
   String get placesHint;
+
+  /// No description provided for @placesHintYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin this place'**
+  String get placesHintYes;
+
+  /// No description provided for @placesHintNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get placesHintNo;
 
   /// No description provided for @askOutside.
   ///
   /// In en, this message translates to:
-  /// **'{amount} while Nūr was closed. Were you outside?'**
-  String askOutside(String amount);
+  /// **'{amount} between {from} and {to}, while Nūr was closed. Were you outside?'**
+  String askOutside(String amount, String from, String to);
+
+  /// No description provided for @askOutsideYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday, {amount} between {from} and {to}, while Nūr was closed. Were you outside?'**
+  String askOutsideYesterday(String amount, String from, String to);
+
+  /// No description provided for @askOutsideOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On {day}, {amount} between {from} and {to}, while Nūr was closed. Were you outside?'**
+  String askOutsideOn(String amount, String day, String from, String to);
+
+  /// No description provided for @askOutsideSinceYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} since yesterday {from}, while Nūr was closed. Were you outside?'**
+  String askOutsideSinceYesterday(String amount, String from);
 
   /// No description provided for @yesOutside.
   ///
@@ -1444,12 +1471,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Translation of the meaning (sunnah.com).'**
   String get noteSunnahEnglish;
-
-  /// No description provided for @noteGermanDraft.
-  ///
-  /// In en, this message translates to:
-  /// **'German translation: draft. The official hadeethenc.com translation will follow in a later update.'**
-  String get noteGermanDraft;
 
   /// No description provided for @noteRussian.
   ///

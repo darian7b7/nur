@@ -5,14 +5,18 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
+import '../clock.dart';
 import '../core/light.dart';
 import '../core/sun_times.dart';
+import '../dev_tools.dart';
 import '../places.dart';
 import '../store.dart';
 import 'collection.dart';
 import 'diagnostics.dart';
 import 'light_card.dart';
+import 'night_skies.dart';
 import 'places_ui.dart';
 import 'qibla.dart';
 import 'settings.dart';
@@ -70,7 +74,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
   Future<void> _go({bool rainy = false}) async {
     final store = StoreScope.of(context);
     // A walk needs the step counter: ask first, never start a walk that can't count.
-    if (store.counterOk != true && !await store.allowCounter()) return;
+    if (!await store.counterReady()) return;
     if (!mounted) return;
     HapticFeedback.mediumImpact();
     Navigator.of(context).push(
@@ -112,12 +116,12 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      backgroundColor: night,
       body: Sky(
         progress: target,
         lat: store.lat,
         lng: store.lng,
         realTime: true,
+        night: shownNightSky(store),
         builder: (context, p) {
           final ink = inkOn(p), muted = mutedOn(p);
           return SafeArea(
@@ -170,10 +174,10 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                       style: TextStyle(color: muted, fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700),
                                     ),
                                     const SizedBox(height: 6),
-                                    // Hold the distance: Diagnostics (for testing).
+                                    // Hold the distance: Diagnostics (developer builds only, see dev_tools.dart).
                                     GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onLongPress: () => showDiagnostics(context),
+                                      onLongPress: devTools ? () => showDiagnostics(context) : null,
                                       child: FittedBox(
                                         child: Text(
                                           context.dist(m),
@@ -199,7 +203,9 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                   ],
                                 ),
                               ),
-                              SizedBox(height: (box.maxHeight - 600).clamp(24.0, 260.0)), // the sun and the path show here; shorter screens give way
+                              // The sun and the path show here; shorter screens give way, and so does the sky for a
+                              // question under the distance (the buttons below stay in view).
+                              SizedBox(height: ((box.maxHeight - 600).clamp(24.0, 260.0) - (_asking(store) ? 80 : 0)).clamp(24.0, 260.0)),
                               FadeIn(
                                 delay: const Duration(milliseconds: 300),
                                 child: AnimatedSize(
@@ -235,9 +241,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                               const SizedBox(height: 10),
                               SizedBox(
                                 height: 20,
-                                child: next == null
-                                    ? Text(l.everyLightFound, style: TextStyle(color: muted))
-                                    : Text(l.nextLightIn(context.dist(next.$1)), style: TextStyle(color: muted)),
+                                child: Text(context.nextLight(next), style: TextStyle(color: muted)),
                               ),
                               const SizedBox(height: 14),
                               FadeIn(
@@ -301,7 +305,12 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
-                                          child: _Chip(progress: p, icon: Icons.umbrella_outlined, label: l.weather, onTap: () => _weather(context)),
+                                          child: _Chip(
+                                            progress: p,
+                                            icon: Icons.umbrella_outlined,
+                                            label: l.weather,
+                                            onTap: () => _weather(context),
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -332,12 +341,9 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
   }
 
   void _weather(BuildContext context) {
-    showModalBottomSheet<void>(
-      useSafeArea: true, // the handle stays below the status bar, so it can be pulled
-      context: context,
-      backgroundColor: night,
-      isScrollControlled: true,
-      builder: (sheet) => _WeatherSheet(
+    showNightSheet<void>(
+      context,
+      (sheet) => _WeatherSheet(
         onGo: (w) {
           Navigator.of(sheet).pop();
           _go(rainy: w == Weather.rain);
@@ -368,7 +374,7 @@ class _Chip extends StatelessWidget {
         selected: on,
         child: Column(
           children: [
-            Icon(icon, size: 20, color: on ? (progress < 0.6 ? gold : const Color(0xFFB07A1E)) : ink),
+            Icon(icon, size: 20, color: on ? goldOn(progress) : ink),
             const SizedBox(height: 4),
             FittedBox(
               child: Text(
@@ -414,19 +420,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: [
-                for (final w in Weather.values)
-                  ChoiceChip(
-                    label: Text(l.weatherLabel(w)),
-                    selected: _w == w,
-                    onSelected: (_) => setState(() => _w = w),
-                    selectedColor: gold,
-                    labelStyle: TextStyle(color: _w == w ? night : ink, fontWeight: FontWeight.w600),
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                    showCheckmark: false,
-                  ),
-              ],
+              children: [for (final w in Weather.values) sheetChip(l.weatherLabel(w), _w == w, () => setState(() => _w = w))],
             ),
             const SizedBox(height: 18),
             AnimatedSwitcher(
@@ -529,6 +523,9 @@ class _CountingFromNow extends StatelessWidget {
   );
 }
 
+/// A question shows under the distance: "Were you outside?" or "At home now? Pin it".
+bool _asking(Store store) => !store.countingLineUp && (store.showPlacesHint || (store.placeFilterLive && store.askSteps > 0));
+
 /// Under the distance: the metres being counted, the question about steps while Nūr was closed, the
 /// hint to pin a place, or "Counting anyway". A tap opens what counts here (with the outdoor filter).
 class _PlaceStatus extends StatelessWidget {
@@ -556,7 +553,11 @@ class _PlaceStatus extends StatelessWidget {
       onTap: store.placeFilterLive ? () => _open(context) : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-        child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35)),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35),
+        ),
       ),
     );
   }
@@ -575,42 +576,62 @@ class _PlaceStatus extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            l.askOutside(context.distExact(metresFor(store.askSteps, store.strideCm))),
+            _askText(context, store),
             textAlign: TextAlign.center,
             style: TextStyle(color: muted, fontSize: 13, height: 1.35),
           ),
         ),
-        Row(mainAxisSize: MainAxisSize.min, children: [answer(l.yesOutside, true), answer(l.noAtHome, false)]),
+        // Side by side where they fit, one under the other where not (long words, large text).
+        Wrap(alignment: WrapAlignment.center, children: [answer(l.yesOutside, true), answer(l.noAtHome, false)]),
       ],
     );
   }
 
+  /// "600 m between 14:20 and 15:00, while Nūr was closed. Were you outside?", "since yesterday
+  /// 18:20" when the steps reach back into last evening, yesterday's or older with their day.
+  String _askText(BuildContext context, Store store) {
+    final l = context.l;
+    final amount = context.distExact(metresFor(store.askSteps, store.strideCm));
+    final span = store.askSpan!;
+    final (from, to) = (hhmm(span.from), hhmm(span.to));
+    final now = Clock.now();
+    if (span.day == Store.dayKey(now)) {
+      // Without Health Connect, the first steps of a day can reach back into last evening.
+      final midnight = DateTime(now.year, now.month, now.day);
+      return span.from.isBefore(midnight) ? l.askOutsideSinceYesterday(amount, from) : l.askOutside(amount, from, to);
+    }
+    if (span.day == Store.dayKey(DateTime(now.year, now.month, now.day - 1))) return l.askOutsideYesterday(amount, from, to);
+    return l.askOutsideOn(amount, DateFormat.MMMd(context.lang).format(DateTime.tryParse(span.day) ?? span.from), from, to);
+  }
+
+  /// "At home now? Pin it…": asked once. Pinned, only outdoor walks count; "No thanks", never again.
   Widget _placesHint(BuildContext context, Store store) {
-    final muted = mutedOn(progress);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final l = context.l;
+    final ink = inkOn(progress);
+    Widget answer(String text, VoidCallback onPressed) => TextButton(
+      style: TextButton.styleFrom(foregroundColor: ink, visualDensity: const VisualDensity(horizontal: -2, vertical: -2)),
+      onPressed: onPressed,
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
+    );
+    return Column(
       children: [
-        Flexible(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              store.placesHintDone();
-              showSettings(context, anchor: SettingsAnchor.places);
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              child: Text(
-                context.l.placesHint,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted, fontSize: 13, height: 1.35, decoration: TextDecoration.underline, decorationColor: muted),
-              ),
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            l.placesHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35),
           ),
         ),
-        IconButton(
-          visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
-          icon: Icon(Icons.close_rounded, size: 16, color: muted),
-          onPressed: store.placesHintDone,
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            answer(l.placesHintYes, () async {
+              await showPinPlaceSheet(context); // a place pinned also ends the question
+              if (store.places.all.isNotEmpty) store.setCountOnlyOutdoor(true);
+            }),
+            answer(l.placesHintNo, store.placesHintDone),
+          ],
         ),
       ],
     );
@@ -621,11 +642,10 @@ class _PlaceStatus extends StatelessWidget {
     final store = StoreScope.of(context);
     final l = context.l;
     const ink = cream;
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      backgroundColor: night,
-      builder: (sheet) => SafeArea(
+    showNightSheet<void>(
+      context,
+      scrollControlled: false,
+      (sheet) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Column(
@@ -634,7 +654,10 @@ class _PlaceStatus extends StatelessWidget {
               SwitchListTile(
                 value: store.countAnyway,
                 activeThumbColor: gold,
-                title: Text(l.countingAnyway, style: const TextStyle(color: ink, fontWeight: FontWeight.w600)),
+                title: Text(
+                  l.countingAnyway,
+                  style: const TextStyle(color: ink, fontWeight: FontWeight.w600),
+                ),
                 onChanged: (v) {
                   store.setCountAnyway(v);
                   Navigator.of(sheet).pop();

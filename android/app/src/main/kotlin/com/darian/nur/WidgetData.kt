@@ -12,6 +12,10 @@ class WidgetData(prefs: SharedPreferences) {
     fun bool(key: String): Boolean = all[key] as? Boolean ?: false
     fun string(key: String): String = all[key] as? String ?: ""
 
+    /** The text colours: the main one, and the muted one for labels. */
+    val font get() = int("font", 0xFFF4F1EA.toInt())
+    val fontMuted get() = int("fontMuted", 0xB3F4F1EA.toInt())
+
     companion object {
         const val PREFS = "HomeWidgetPreferences"
     }

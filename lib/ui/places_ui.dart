@@ -67,7 +67,7 @@ Future<void> showPinPlaceSheet(BuildContext context) async {
   if (!context.mounted) return;
   Navigator.of(context).pop();
   if (fix == null) return say(l.locationFailed);
-  await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _PinSheet(fix));
+  await showNightSheet<void>(context, (_) => _PinSheet(fix));
 }
 
 /// The places pinned, each with its radius, and "Add this place".
@@ -85,7 +85,7 @@ class PlacesSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.placesNote, style: TextStyle(color: cream.withValues(alpha: 0.65), height: 1.35)),
+            Text(l.placesNote, style: TextStyle(color: creamMuted, height: 1.35)),
             const SizedBox(height: 8),
             for (final p in places) Padding(padding: const EdgeInsets.only(top: 6), child: _PlaceRow(p)),
             if (places.length < Places.max) ...[
@@ -178,7 +178,7 @@ class _RadiusPicker extends StatelessWidget {
             max: _maxRadius,
             onChanged: onChanged,
             ink: cream,
-            muted: cream.withValues(alpha: 0.65),
+            muted: creamMuted,
           ),
         ),
       ],
@@ -224,7 +224,7 @@ class _PinSheetState extends State<_PinSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final muted = cream.withValues(alpha: 0.65);
+    const muted = creamMuted;
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 8, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(

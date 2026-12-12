@@ -18,7 +18,7 @@ import java.util.TreeMap
  *  remembered as a signature. */
 object PrayerAlarms {
     const val ACTION = "com.darian.nur.PRAYER_WIDGET_ALARM"
-    private const val PREFS = "nur_widget_alarms"
+    const val PREFS = "nur_widget_alarms"
 
     /** An alarm at [at]; [important] ones may use an alarm clock when the app is restricted. */
     private data class Alarm(val at: Long, val important: Boolean)

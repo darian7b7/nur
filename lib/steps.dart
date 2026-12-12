@@ -1,11 +1,15 @@
 // Where steps come from: today's total from Health Connect (what the phone already counts, no battery
-// cost), and live steps from the phone's step sensor while Nūr is open. A fake in tests.
+// cost); the phone's step sensor, live while Nūr is open and caught up when it opens; and when you
+// walked, from Android's activity recognition (also while Nūr is closed). A fake in tests.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import 'core/walk_timeline.dart';
 
 abstract class Steps {
   /// Today's steps so far from Health Connect, or null when they can't be read.
@@ -34,6 +38,14 @@ abstract class Steps {
   /// The phone's step counter as it counts: steps since the phone started (it keeps counting while
   /// Nūr is closed). Errors if there is no step sensor or no permission.
   Stream<int> live();
+
+  /// Android's activity recognition on or off: told when you start and stop walking or running, also
+  /// while Nūr is closed. True if on (it needs "Physical activity" and Google Play services).
+  Future<bool> walkDetection(bool on);
+
+  /// What activity recognition saw over the last two days, and since when it has been on (null: off),
+  /// or null where there is none.
+  Future<({DateTime? since, List<OnFootEvent> events})?> walkEvents();
 }
 
 class PhoneSteps implements Steps {
@@ -73,10 +85,14 @@ class PhoneSteps implements Steps {
       await _configure();
       if (!await connected()) return null;
       final points = await _health.getHealthDataFromTypes(types: [HealthDataType.STEPS], startTime: start, endTime: end);
-      return [
-        for (final p in points)
-          if (p.value case final NumericHealthValue v) (p.dateFrom, p.dateTo, v.numericValue.round()),
-      ];
+      // A phone and a watch (or two apps) write the same steps: kept apart, then merged minute by minute.
+      final bySource = <String, List<(DateTime, DateTime, int)>>{};
+      for (final p in points) {
+        if (p.value case final NumericHealthValue v) {
+          (bySource[p.sourceName] ??= []).add((p.dateFrom, p.dateTo, v.numericValue.round()));
+        }
+      }
+      return mergeSources(start, end, bySource);
     } catch (e) {
       debugPrint('Step records unavailable: $e');
       return null;
@@ -129,4 +145,39 @@ class PhoneSteps implements Steps {
 
   @override
   Stream<int> live() => Pedometer.stepCountStream.map((e) => e.steps);
+
+  static const _walking = MethodChannel('nur/walking'); // WalkDetection.kt
+
+  @override
+  Future<bool> walkDetection(bool on) async {
+    try {
+      return await _walking.invokeMethod<bool>(on ? 'start' : 'stop') ?? false;
+    } catch (e) {
+      debugPrint('Walk detection unavailable: $e'); // not Android, or an older Nūr
+      return false;
+    }
+  }
+
+  @override
+  Future<({DateTime? since, List<OnFootEvent> events})?> walkEvents() async {
+    try {
+      final r = await _walking.invokeMapMethod<String, Object?>('events');
+      if (r == null) return null;
+      final since = r['since'];
+      final flat = [
+        for (final x in r['events'] as List? ?? const [])
+          if (x is int) x,
+      ];
+      return (
+        since: since is int ? DateTime.fromMillisecondsSinceEpoch(since) : null,
+        events: [
+          for (var i = 0; i + 1 < flat.length; i += 2)
+            if (onFootFromCode(flat[i + 1]) case final what?) (DateTime.fromMillisecondsSinceEpoch(flat[i]), what),
+        ],
+      );
+    } catch (e) {
+      debugPrint('Walk detection unreadable: $e');
+      return null;
+    }
+  }
 }

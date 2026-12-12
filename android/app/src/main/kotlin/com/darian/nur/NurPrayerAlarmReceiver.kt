@@ -14,7 +14,9 @@ class NurPrayerAlarmReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) TimeZone.setDefault(null)
         // Anything but our own alarm: arm everything again, whatever was armed before.
         if (intent.action != PrayerAlarms.ACTION) {
-            try { context.applicationContext.getSharedPreferences("nur_widget_alarms", 0).edit().remove("signature").apply() } catch (_: Throwable) {}
+            try { context.applicationContext.getSharedPreferences(PrayerAlarms.PREFS, 0).edit().remove("signature").apply() } catch (_: Throwable) {}
+            // A reboot or an update ends activity recognition's request: ask again if it was on.
+            try { WalkDetection.restart(context) } catch (_: Throwable) {}
         }
         redraw(context, NurWidgetProvider::class.java, NurWidgetProvider::render)
         redraw(context, NurPrayerWidgetProvider::class.java, NurPrayerWidgetProvider::render)

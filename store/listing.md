@@ -20,7 +20,8 @@ FOR THE HARDER DAYS
 
 QUIET BY DESIGN
 • No sound, no ads, no account.
-• Reads only your step count (Health Connect and the phone's step sensor). No location, no GPS, no battery drain.
+• Nothing leaves your phone: no account, no internet access, no tracking.
+• Reads your steps (the phone's step sensor and Health Connect). Location only if you allow it: for prayer times and the Qibla, and to keep steps at home out of your outdoor walks.
 • At most one gentle reminder a day, off unless you turn it on.
 • No streaks and no guilt: each day starts fresh at dawn.
 

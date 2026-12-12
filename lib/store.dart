@@ -1,5 +1,5 @@
-// What Nūr remembers, on the phone only: your goal, your stride, the light you found, and how far you
-// walked each day.
+// What Nūr remembers, on the phone only: your goal, your stride, the light you found, how far you
+// walked each day, and for the outdoor filter whether you were at your places (never where you were).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -8,7 +8,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'clock.dart';
+import 'core/home_habits.dart';
 import 'core/light.dart';
+import 'core/qibla.dart';
 import 'core/sun_times.dart';
 import 'core/walk_timeline.dart';
 import 'core/widget_theme.dart';
@@ -21,7 +24,12 @@ import 'l10n/app_localizations.dart';
 import 'reminder.dart';
 import 'steps.dart';
 
-class Store extends ChangeNotifier {
+part 'store_steps.dart';
+
+/// Everything Nūr remembers and does, on the phone. Your steps, and which of them count, are in
+/// store_steps.dart; here are the rest: settings, the light you found, prayer times, the place for
+/// them, reminders and widgets.
+class Store extends ChangeNotifier with _Steps {
   Store(
     this._prefs, {
     required this.steps,
@@ -43,6 +51,7 @@ class Store extends ChangeNotifier {
 
   static const _key = 'nur.v1';
   final SharedPreferences? _prefs;
+  @override
   final Steps steps;
   final Reminder? reminder;
 
@@ -50,10 +59,13 @@ class Store extends ChangeNotifier {
   final HomeScreenWidget homeWidget;
 
   /// Where the phone is, when allowed (a fake in tests).
+  @override
   final LocationSource location;
 
   /// Your usual places, and the precise fix that tells whether you're at one.
+  @override
   final Places places;
+  @override
   final LocationGate _gate;
 
   static Future<Store> load({
@@ -65,20 +77,14 @@ class Store extends ChangeNotifier {
     LocationGate? gate,
   }) async {
     final pinned = places ?? await Places.load();
+    if (!CreditLog.keep) unawaited(CreditLog.clear()); // one an older Nūr kept
+    SharedPreferences? prefs;
     try {
-      return Store(
-        await SharedPreferences.getInstance(),
-        steps: steps,
-        reminder: reminder,
-        homeWidget: homeWidget,
-        location: location,
-        places: pinned,
-        gate: gate,
-      );
+      prefs = await SharedPreferences.getInstance();
     } catch (e) {
-      debugPrint('Storage unavailable: $e');
-      return Store(null, steps: steps, reminder: reminder, homeWidget: homeWidget, location: location, places: pinned, gate: gate);
+      debugPrint('Storage unavailable: $e'); // Nūr still opens, it just won't remember
     }
+    return Store(prefs, steps: steps, reminder: reminder, homeWidget: homeWidget, location: location, places: pinned, gate: gate);
   }
 
   bool welcomed = false;
@@ -96,9 +102,12 @@ class Store extends ChangeNotifier {
   }
 
   /// Today's prayer times where you are, or null without a place.
-  PrayerTimes? get todaySunTimes {
+  PrayerTimes? get todaySunTimes => _prayerTimesOn(Clock.now());
+
+  /// [day]'s prayer times where you are, or null without a place.
+  PrayerTimes? _prayerTimesOn(DateTime day) {
     final (la, ln) = (lat, lng);
-    return la == null || ln == null ? null : prayerTimesFor(DateTime.now(), la, ln);
+    return la == null || ln == null ? null : prayerTimesFor(day, la, ln);
   }
 
   /// When Nūr first saw this part of the day (fajr, duha, asr, maghrib, night) today, and the steps then.
@@ -106,9 +115,10 @@ class Store extends ChangeNotifier {
 
   /// The light of the hour: after 400 steps within a part of the day (also the last third of the
   /// night, before Fajr), its verse or hadith is found. Returns it, or nothing.
+  @override
   List<Light> _hourLight() {
     final t = todaySunTimes;
-    final now = DateTime.now();
+    final now = Clock.now();
     final hour = t == null ? null : hourOf(now, t);
     if (hour == null) return const [];
     final day = dayKey(now);
@@ -125,14 +135,16 @@ class Store extends ChangeNotifier {
     return [light];
   }
 
-  /// The day the "pin a place" hint came up ("done" once dismissed), or null before it is due.
+  /// The day the "pin a place" question came up, "done" once answered (or a place was pinned), or null
+  /// before it is due.
+  @override
   String? placesHintDay;
 
-  /// The hint shows on its day while there is no place and the outdoor filter is off.
-  bool get showPlacesHint => placesHintDay == _today && !countOnlyOutdoor && places.all.isEmpty;
+  /// Asked once, until answered, while there is no place and the outdoor filter is off.
+  bool get showPlacesHint => placesHintDay != null && placesHintDay != 'done' && !countOnlyOutdoor && places.all.isEmpty;
 
-  /// Due after the goal was reached on three days, without places or the outdoor filter.
-  bool get _placesHintDue => !countOnlyOutdoor && places.all.isEmpty && days.values.where((m) => m >= goal).length >= 3;
+  /// Due from the third day with Nūr (not while it is new), without places or the outdoor filter.
+  bool get _placesHintDue => !countOnlyOutdoor && places.all.isEmpty && (installDay == null || Store.gapDays(installDay!, _today) >= 2);
 
   void placesHintDone() {
     placesHintDay = 'done';
@@ -153,13 +165,8 @@ class Store extends ChangeNotifier {
 
   /// Today's light, in metres.
   int goal = 2000;
+  @override
   int strideCm = 75;
-
-  /// Health Connect is connected (today's steps are read from the phone, also while Nūr is closed).
-  bool connected = false;
-
-  /// The phone's step counter may be used. Null until checked. Without it Nūr can't count at all.
-  bool? counterOk;
 
   /// Notifications were refused when the reminder was turned on.
   bool reminderRefused = false;
@@ -175,10 +182,8 @@ class Store extends ChangeNotifier {
   bool showIshraq = false;
 
   /// Metres walked each day: day key → metres (the most seen that day).
+  @override
   Map<String, int> days = {};
-
-  /// Steps of walks in Nūr today (used when Health Connect isn't connected).
-  Map<String, int> walkSteps = {};
 
   /// Lights found: id → the day first found.
   Map<String, String> found = {};
@@ -188,6 +193,11 @@ class Store extends ChangeNotifier {
 
   /// The prayer times on Today and on their widget (needs a location).
   bool showPrayerTimes = false;
+
+  /// Developer builds only (dev_tools.dart): the night sky chosen for Today (null: Nūr's own sky), and
+  /// premium unlocked by hand, to try what will be bought later. Off again: Today shows Nūr's sky.
+  String? nightSky;
+  bool premiumUnlocked = false;
 
   /// The widgets' look: a theme from widgetThemes, how see-through the background and the panel are,
   /// and the custom theme's own colours.
@@ -206,65 +216,21 @@ class Store extends ChangeNotifier {
   String? locationZone;
 
   /// The location may be read (null until asked).
+  @override
   bool? locationAllowed;
 
-  /// Only outdoor walks count toward today's light (steps at your usual places don't).
-  bool countOnlyOutdoor = false;
+  /// Health Connect can be minutes behind the step counter: steps it may still place wait this long
+  /// before Today asks about them.
+  static Duration healthConnectGrace = const Duration(minutes: 20);
 
-  /// For checking: count every step today anyway (this session only).
-  bool countAnyway = false;
-
-  /// Steps credited as outdoor, per day.
-  Map<String, int> outdoorStepsPerDay = {};
-
-  /// Steps waiting for a place check, the step timeline or your answer.
-  List<PendingBatch> pendingBatches = [];
-
-  /// The last place check: its verdict now, the last HOME or OUT, when, and the fix.
-  AtPlace placeState = AtPlace.unknown;
-  AtPlace lastVerdict = AtPlace.unknown;
-  DateTime? lastPlaceCheckAt;
-  LocationFix? lastPlaceCheckFix;
-  bool _checking = false;
-  DateTime? _noFixSince;
-
-  /// The step timeline's answers still on their way: a check waits for them, so a quick HOME can't
-  /// drop a walk the timeline is about to find.
-  Future<void> _judging = Future.value();
-
-  /// A place check is looking for a fix now; since when none could be had (null: the last one did).
-  bool get checkingPlace => _checking;
-  DateTime? get noFixSince => _noFixSince;
-  Timer? _retryTimer;
-
-  /// Nūr is in front, and the walk screen is open (every step is watched).
-  bool _foreground = false;
-  bool _walkOpen = false;
-
-  /// When steps were last seen as they came in; after that, steps arrive in a jump.
-  DateTime? seenAt;
-
-  /// The last day history was filled from Health Connect, and the day before the last rollover
-  /// with its steps then.
-  String? historyDay;
-  (String, int)? rolledOver;
-
-  /// The day Nūr was installed, and the steps Health Connect already had that day.
-  String? installDay;
-  int? beforeInstall;
-  bool _fillingHistory = false;
-
-  /// Metres shown while new steps are being settled, and when some were just added.
-  int? _heldMetres;
-  DateTime? _justAddedAt;
-  Timer? _justAddedTimer;
-
+  /// How long Today shows many metres counting up; how soon a place check that found no fix tries again.
   static Duration justAddedShownFor = const Duration(seconds: 4);
   static Duration noFixRetryDelay = const Duration(seconds: 2);
 
   static String dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String get _today => dayKey(DateTime.now());
+  @override
+  String get _today => dayKey(Clock.now());
 
   /// The lights found before today (the day's path prefers new ones).
   Set<String> get seenBefore => {
@@ -272,6 +238,7 @@ class Store extends ChangeNotifier {
       if (e.value != _today) e.key,
   };
 
+  @override
   int get todayMetres => days[_today] ?? 0;
   bool get isHardDay => hardDayOn == _today;
 
@@ -306,619 +273,17 @@ class Store extends ChangeNotifier {
 
   /// Metres for each of the last 7 days, oldest first.
   List<int> lastWeek([DateTime? now]) {
-    final n = now ?? DateTime.now();
+    final n = now ?? Clock.now();
     return [for (var i = 6; i >= 0; i--) days[dayKey(DateTime(n.year, n.month, n.day - i))] ?? 0];
   }
 
-  /// Today's steps as best known: the most of Health Connect, the live counter and walks.
-  int stepsToday = 0;
-  String? _stepsDay;
-
-  /// The phone's step counter right now (null until it has been read, or without a sensor).
-  int? rawNow;
-
-  /// The counter's last reading saved: (day, counter, today's steps then). Steps taken while Nūr was
-  /// closed are the difference, as long as it is the same day and the phone wasn't restarted.
-  String? _rawDay;
-  int _rawLast = 0;
-  int _rawSteps = 0;
-
-  /// When the step counter was last read.
-  DateTime? _rawAt;
-
-  @visibleForTesting
-  set debugRawAt(DateTime t) => _rawAt = t;
-
-  /// Whether the live counter works on this phone.
-  bool liveWorks = true;
-
-  /// Called with light found by live steps (the screen on top shows it).
-  void Function(List<Light>)? onFound;
-
-  StreamSubscription<int>? _live;
-
-  /// Checks what Nūr may use (the user can change it in the phone's settings at any time).
-  Future<void> checkAccess() async {
-    final ok = await steps.counterAllowed();
-    final wasOk = counterOk;
-    counterOk = ok;
-    connected = await steps.connected();
-    if (ok && wasOk != true) {
-      // Just allowed (here or in the phone's settings): start counting.
-      liveWorks = true;
-      stopLive();
-      startLive();
-    }
-    locationAllowed = await location.allowed(); // allowed or not, also after a restart
-    notifyListeners();
-  }
-
-  /// Asks for the step counter. True if Nūr can count now.
-  Future<bool> allowCounter() async {
-    await steps.allowCounter();
-    await checkAccess();
-    return counterOk == true;
-  }
-
-  /// Reads today's steps from the phone and finds any new light. Returns the lights newly found.
-  Future<List<Light>> refresh() async {
-    await checkAccess();
-    final hc = connected ? await steps.today() : null;
-    final since = hc == null ? null : _sinceInstall(hc);
-    final fresh = _setSteps(max(since ?? 0, walkSteps[_today] ?? 0), observed: since != null);
-    if (connected) await _fillHistory();
-    if (placeFilterLive) {
-      scheduleMicrotask(_runPlaceCheck);
-      unawaited(_settleByTimeline((b) => b.ask, 'Health Connect has them now'));
-    }
-    unawaited(followLocation());
-    return fresh;
-  }
-
-  /// On the day Nūr was installed, only the steps since.
-  int _sinceInstall(int hc) {
-    if (installDay != _today) return hc;
-    beforeInstall ??= max(0, hc - stepsToday);
-    return max(0, hc - beforeInstall!);
-  }
-
-  /// Asks for Health Connect steps (and the step counter first, if needed), then reads today again.
-  Future<void> connectSteps() async {
-    if (counterOk != true) await allowCounter();
-    await steps.connect();
-    await refresh();
-  }
-
-  /// Follows the step counter while Nūr is open: each step shows at once.
-  void startLive() {
-    _foreground = true;
-    _noFixSince = null;
-    if (_live != null || !liveWorks || counterOk == false) return;
-    _live = steps.live().listen(
-      _onRaw,
-      onError: (Object e) {
-        debugPrint('No live steps: $e');
-        liveWorks = false;
-        _live = null;
-        notifyListeners();
-      },
-    );
-  }
-
-  /// Stops following the counter (Nūr in the background: the counter keeps counting by itself).
-  void stopLive() {
-    _foreground = false;
-    _retryTimer?.cancel();
-    _live?.cancel();
-    _live = null;
-    rawNow = null;
-  }
-
-  /// The walk screen is open: every step is outside. Closed: look where you are.
-  void setWalkMode(bool on) {
-    _walkOpen = on;
-    if (on) {
-      placeState = AtPlace.out;
-      notifyListeners();
-      return;
-    }
-    scheduleMicrotask(() {
-      notifyListeners();
-      _runPlaceCheck();
-    });
-  }
-
-  void _onRaw(int raw) {
-    final now = DateTime.now();
-    final day = _today;
-    _rollDay(day);
-    var n = stepsToday;
-    final last = rawNow;
-    // A first reading after a gap: its steps were taken since the counter was last read, not now (even
-    // when Health Connect was read in between).
-    final unseenFrom = last == null ? _rawAt : null;
-    if (_rawDay == day) {
-      // The counter and Health Connect see the same steps: today's total is the larger of the two,
-      // never both added (Health Connect may already hold a walk the counter reports late).
-      final since = raw >= _rawLast ? raw - _rawLast : raw; // after a restart the counter begins again
-      n = max(n, _rawSteps + since);
-    } else if (last == null) {
-      // The night between yesterday and today: the steps since are today's.
-      final since = raw >= _rawLast ? raw - _rawLast : raw;
-      if (_rawDay != null && since > 0 && since <= 30000 && _gapDays(_rawDay!, day) == 1) n = max(n, since);
-    } else if (raw > last) {
-      n += raw - last; // midnight passed while watching
-    }
-    rawNow = raw;
-    _rawDay = day;
-    _rawLast = raw;
-    _rawAt = now;
-    _rawSteps = max(stepsToday, n); // before saving: the counter and the steps belong together
-    final fresh = [..._setSteps(n, unseenFrom: unseenFrom), ..._hourLight()];
-    if (fresh.isNotEmpty) onFound?.call(fresh);
-  }
-
-  void _rollDay(String day) {
-    if (_stepsDay == day) return;
-    if (_stepsDay != null) rolledOver = (_stepsDay!, stepsToday);
-    stepsToday = 0;
-    _stepsDay = day;
-  }
-
   /// Whole days from [from] to [to] (day keys), or -1.
-  static int _gapDays(String from, String to) {
+  @visibleForTesting
+  static int gapDays(String from, String to) {
     final a = DateTime.tryParse(from), b = DateTime.tryParse(to);
     if (a == null || b == null) return -1;
-    return DateTime(b.year, b.month, b.day).difference(DateTime(a.year, a.month, a.day)).inDays;
-  }
-
-  /// Today's steps are now [n]. With only outdoor walks counting, each new step is counted, held for
-  /// a place check, or left to the step timeline, by whether Nūr saw it and where you were.
-  List<Light> _setSteps(int n, {bool observed = true, DateTime? unseenFrom}) {
-    final now = DateTime.now();
-    final day = _today;
-    final before = todayMetres;
-    _rollDay(day);
-    final delta = n - stepsToday;
-    stepsToday = max(stepsToday, n);
-    if (placeFilterLive && delta > 0) {
-      final since = _unseenSince(now, unseenFrom);
-      final atOnce = since == null ? null : _countedUnseen(since, now);
-      if (since == null) {
-        _attributeDelta(delta, now);
-      } else if (atOnce != null) {
-        _addOutdoor(day, delta);
-        CreditLog.add('COUNTED +$delta at once: $atOnce (steps last seen ${_ago(since)}, last place check ${_ago(lastPlaceCheckAt)})');
-      } else if (now.difference(since) <= const Duration(minutes: 5)) {
-        // Just taken, but the last check is too old to tell where: the check on its way does.
-        _holdSteps(PendingBatch(day: day, start: since, end: now, steps: delta));
-        CreditLog.live('HELD', delta, 'last place check ${_ago(lastPlaceCheckAt)} — waits for a check');
-      } else if (lastVerdict == AtPlace.home) {
-        _holdAtHome(day, since, now, delta);
-        CreditLog.add('HELD +$delta: not watched live, after a HOME check — the step timeline decides (steps last seen ${_ago(since)})');
-        _judging = Future.wait([_judging, _judgeAfterHome(day, since, now, delta)]);
-      } else {
-        _holdSteps(PendingBatch(day: day, start: since, end: now, steps: delta));
-        CreditLog.add(
-          'HELD +$delta: not watched live (steps last seen ${_ago(since)}, last place check ${_ago(lastPlaceCheckAt)}) — waits for a check',
-        );
-      }
-      _maybePlaceCheck();
-    }
-    if (observed) seenAt = now;
-    final fresh = setTodaySteps(stepsForGoal);
-    if (!_walkOpen) _noteAdded(before);
-    return fresh;
-  }
-
-  /// Since when new steps went unseen, or null if Nūr was watching (the walk screen is open, or
-  /// steps and a place check both within 5 minutes).
-  DateTime? _unseenSince(DateTime now, [DateTime? from]) {
-    if (_walkOpen) return null;
-    final midnight = DateTime(now.year, now.month, now.day);
-    final seen = from ?? seenAt;
-    final start = seen == null || seen.isBefore(midnight) ? midnight : seen;
-    final checkedRecently = lastPlaceCheckAt != null && now.difference(lastPlaceCheckAt!) <= const Duration(minutes: 5);
-    if (now.difference(start) <= const Duration(minutes: 5) && checkedRecently) return null;
-    return start;
-  }
-
-  /// Why unseen steps count without a check, or null. Not after a HOME check; after any other, when
-  /// the walk began right after an OUT check, or more than 15 minutes went by unseen.
-  String? _countedUnseen(DateTime since, DateTime now) {
-    if (lastVerdict == AtPlace.home) return null;
-    final at = lastPlaceCheckAt;
-    if (placeState == AtPlace.out && at != null && since.difference(at).abs() <= const Duration(minutes: 5)) {
-      return 'not watched live, walk began right after an OUT check';
-    }
-    return now.difference(since) > const Duration(minutes: 16) ? 'not watched live for over 15 min' : null;
-  }
-
-  void _attributeDelta(int delta, DateTime now) {
-    switch (_walkOpen ? AtPlace.out : placeState) {
-      case AtPlace.home:
-        _holdAtHome(_today, now, now, delta);
-        CreditLog.live('HELD', delta, 'state HOME (check ${_ago(lastPlaceCheckAt)}) — counted if the next check says OUT');
-      case AtPlace.out:
-        _addOutdoor(_today, delta);
-        CreditLog.live('COUNTED', delta, _walkOpen ? 'walk screen open' : 'state OUT (check ${_ago(lastPlaceCheckAt)}, ${_fixInfo()})');
-      case AtPlace.unknown:
-        _holdSteps(PendingBatch(day: _today, start: now, end: now, steps: delta));
-        CreditLog.live('HELD', delta, 'state UNKNOWN (check ${_ago(lastPlaceCheckAt)})');
-    }
-  }
-
-  /// Holds [b] for the next check, joining the last batch if it continues it.
-  void _holdSteps(PendingBatch b) {
-    _hold(todayMetres);
-    final last = pendingBatches.lastOrNull;
-    if (last != null &&
-        !last.afterHome &&
-        !last.ask &&
-        last.day == b.day &&
-        !b.start.isBefore(last.end.subtract(const Duration(seconds: 1))) &&
-        b.start.difference(last.end) <= const Duration(minutes: 1) &&
-        b.end.difference(last.start) <= const Duration(minutes: 5)) {
-      pendingBatches = [
-        ...pendingBatches.take(pendingBatches.length - 1),
-        PendingBatch(day: b.day, start: last.start, end: b.end, steps: last.steps + b.steps),
-      ];
-    } else {
-      pendingBatches = [...pendingBatches, b];
-    }
-  }
-
-  void _holdAtHome(String day, DateTime start, DateTime end, int steps) {
-    final last = pendingBatches.lastOrNull;
-    if (last != null && last.afterHome && !last.ask && last.day == day) {
-      pendingBatches = [
-        ...pendingBatches.take(pendingBatches.length - 1),
-        PendingBatch(day: day, start: last.start, end: end, steps: last.steps + steps, afterHome: true),
-      ];
-    } else {
-      pendingBatches = [...pendingBatches, PendingBatch(day: day, start: start, end: end, steps: steps, afterHome: true)];
-    }
-  }
-
-  /// Steps after a HOME check: the step timeline tells the walk in them; without one, many steps
-  /// become a question.
-  Future<void> _judgeAfterHome(String day, DateTime start, DateTime end, int steps) async {
-    final w = await _walked(start, end, steps);
-    if (w == null) {
-      if (steps < 500) return;
-      _takeFromHome(day, steps);
-      pendingBatches = [...pendingBatches, PendingBatch(day: day, start: start, end: end, steps: steps, afterHome: true, ask: true)];
-      CreditLog.add("ASK +$steps: the step timeline can't tell yet — counted if the next check says OUT, asked about if HOME");
-      _save();
-      return;
-    }
-    CreditLog.add('TIMELINE +$steps: walking $w, around the house ${steps - w}');
-    if (w == 0) return;
-    _takeFromHome(day, w);
-    _creditOutdoor(day, w);
-  }
-
-  /// How many of [steps] from [start] to [end] were a walk, by the step timeline; null if it can't tell.
-  Future<int?> _walked(DateTime start, DateTime end, int steps) async {
-    final records = await this.steps.stepRecords(start, end);
-    return records == null ? null : walkedSteps(start, end, steps, records);
-  }
-
-  /// Settles the batches [which] picks, where the step timeline can tell now: their walk counts, the
-  /// rest was around the house.
-  Future<void> _settleByTimeline(bool Function(PendingBatch) which, String why) async {
-    for (final b in pendingBatches.where(which).toList()) {
-      final w = await _walked(b.start, b.end, b.steps);
-      if (w == null || !pendingBatches.contains(b)) continue; // can't tell yet, or settled meanwhile
-      pendingBatches = [
-        for (final p in pendingBatches)
-          if (p != b) p,
-      ];
-      CreditLog.add('TIMELINE +${b.steps}: walking $w, around the house ${b.steps - w} ($why)');
-      _creditOutdoor(b.day, w);
-      notifyListeners();
-    }
-  }
-
-  void _takeFromHome(String day, int n) {
-    final kept = <PendingBatch>[];
-    var left = n;
-    for (final b in pendingBatches) {
-      if (!b.afterHome || b.ask || b.day != day || left == 0) {
-        kept.add(b);
-      } else if (b.steps > left) {
-        kept.add(PendingBatch(day: b.day, start: b.start, end: b.end, steps: b.steps - left, afterHome: true));
-        left = 0;
-      } else {
-        left -= b.steps;
-      }
-    }
-    pendingBatches = kept;
-  }
-
-  void _addOutdoor(String day, int steps) => outdoorStepsPerDay = {...outdoorStepsPerDay, day: (outdoorStepsPerDay[day] ?? 0) + steps};
-
-  void _creditOutdoor(String day, int steps) {
-    final before = todayMetres;
-    _addOutdoor(day, steps);
-    if (day != _today) {
-      final d = {...days};
-      _raise(d, day, outdoorStepsPerDay[day]!);
-      days = d;
-    }
-    setTodaySteps(stepsForGoal);
-    _noteAdded(before);
-  }
-
-  void _raise(Map<String, int> days, String day, int steps) {
-    final m = metresFor(steps, strideCm);
-    if (m > (days[day] ?? 0)) days[day] = m;
-  }
-
-  /// Keeps the shown metres while new steps are settled.
-  void _hold(int metres) {
-    if (_heldMetres != null && countingLineUp) return;
-    _heldMetres = metres;
-  }
-
-  /// Many metres at once (50+): show them counting up for a moment.
-  void _noteAdded(int before) {
-    if (todayMetres - before < 50) return;
-    _hold(before);
-    _justAddedAt = DateTime.now();
-    notifyListeners();
-    _justAddedTimer?.cancel();
-    _justAddedTimer = Timer(justAddedShownFor + const Duration(milliseconds: 50), notifyListeners);
-  }
-
-  String _ago(DateTime? t) => t == null ? 'never' : '${DateTime.now().difference(t).inSeconds}s ago';
-
-  bool get placeFilterLive => countOnlyOutdoor && places.all.isNotEmpty;
-
-  /// The steps that count toward today's light.
-  int get stepsForGoal => placeFilterLive && !countAnyway ? outdoorStepsPerDay[_today] ?? 0 : stepsToday;
-
-  int _pendingToday(bool Function(PendingBatch) test) =>
-      pendingBatches.where((b) => b.day == _today && test(b)).fold(0, (s, b) => s + b.steps);
-  int get pendingStepsToday => _pendingToday((_) => true);
-  int get pendingStepsShown => _pendingToday((b) => !b.afterHome && !b.ask);
-
-  /// Steps Today asks about: were you outside?
-  int get askSteps => pendingBatches.where((b) => b.ask && !b.afterHome).fold(0, (s, b) => s + b.steps);
-
-  bool get _pendingUp => placeFilterLive && !countAnyway && pendingStepsShown > 0 && !(_checking && _noFixSince == null);
-  bool get showingJustAdded => _justAddedAt != null && DateTime.now().difference(_justAddedAt!) < justAddedShownFor;
-  bool get countingLineUp => _pendingUp || showingJustAdded;
-
-  /// The metres to show now, and how many are being counted up on top.
-  int get shownMetres => _heldMetres != null && countingLineUp ? min(_heldMetres!, todayMetres) : todayMetres;
-  int get countingMetres => (_pendingUp ? metresFor(pendingStepsShown, strideCm) : 0) + todayMetres - shownMetres;
-
-  void setCountAnyway(bool on) {
-    countAnyway = on;
-    setTodaySteps(stepsForGoal);
-    notifyListeners();
-  }
-
-  void setCountOnlyOutdoor(bool on) {
-    countOnlyOutdoor = on;
-    setTodaySteps(stepsForGoal);
-  }
-
-  /// Pins a place, renames or resizes one, or unpins it; then looks where you are.
-  Future<bool> addPlace(Place p) async {
-    final ok = await places.add(p);
-    if (ok) _placesChanged();
-    return ok;
-  }
-
-  Future<void> updatePlace(String id, {String? name, int? radiusM}) async {
-    await places.update(id, name: name, radiusM: radiusM);
-    _placesChanged();
-  }
-
-  Future<void> removePlace(String id) async {
-    await places.remove(id);
-    _placesChanged();
-  }
-
-  void _placesChanged() {
-    _save();
-    scheduleMicrotask(_runPlaceCheck);
-  }
-
-  void _maybePlaceCheck() {
-    if (!placeFilterLive || _checking) return;
-    final at = lastPlaceCheckAt;
-    if (at != null && DateTime.now().difference(at) < const Duration(minutes: 1)) return;
-    scheduleMicrotask(_runPlaceCheck);
-  }
-
-  Future<void> refreshPlaceState() async {
-    if (!placeFilterLive) return;
-    await _runPlaceCheck();
-  }
-
-  /// Where you are now: HOME, OUT or unknown, and what that settles of the held steps.
-  Future<void> _runPlaceCheck() async {
-    if (_checking) return;
-    _checking = true;
-    notifyListeners(); // Diagnostics: looking for a fix
-    try {
-      final fix = await _gate.read();
-      final now = DateTime.now();
-      if (fix == null) {
-        CreditLog.again('CHECK → no usable fix');
-        unawaited(
-          _settleByTimeline((b) => !b.afterHome && !b.ask && now.difference(b.end) >= const Duration(minutes: 10), 'no fix for 10 min'),
-        );
-        _retryAfterNoFix();
-        return;
-      }
-      _follow(fix.lat, fix.lng, fix.at, fix.accuracy); // a precise fix also tells when you have travelled
-      await _judging;
-      final state = decide(fix, places.all);
-      final last = lastPlaceCheckAt;
-      final news =
-          _noFixSince != null ||
-          state != placeState ||
-          pendingBatches.isNotEmpty ||
-          last == null ||
-          now.difference(last) >= const Duration(minutes: 5);
-      _noFixSince = null;
-      lastPlaceCheckAt = now;
-      lastPlaceCheckFix = fix;
-      placeState = state;
-      if (state != AtPlace.unknown) lastVerdict = state;
-      if (news) CreditLog.add('CHECK → ${state.name.toUpperCase()} (${_fixInfo()})');
-      final before = todayMetres;
-      _resolvePending(fix.at, state);
-      setTodaySteps(stepsForGoal);
-      _noteAdded(before);
-    } catch (e) {
-      debugPrint('Place check failed: $e');
-    } finally {
-      _checking = false;
-      notifyListeners(); // Diagnostics: the check's outcome
-    }
-  }
-
-  /// No fix: try again soon while Nūr is in front and steps wait for a check, for up to 10 minutes.
-  void _retryAfterNoFix() {
-    final now = DateTime.now();
-    _noFixSince ??= now;
-    if (!_foreground) return;
-    if (pendingBatches.every((b) => b.afterHome || b.ask)) return;
-    if (now.difference(_noFixSince!) > const Duration(minutes: 10)) return;
-    _retryTimer?.cancel();
-    _retryTimer = Timer(noFixRetryDelay, _runPlaceCheck);
-  }
-
-  String _fixInfo() {
-    final f = lastPlaceCheckFix;
-    if (f == null) return 'no fix';
-    final where = [for (final p in places.all) '${haversineM(f.lat, f.lng, p.lat, p.lng).round()} m from "${p.name}" (r ${p.radiusM})'];
-    return 'fix ±${f.accuracy.round()} m, ${DateTime.now().difference(f.at).inSeconds}s old, ${where.join(', ')}';
-  }
-
-  /// What a check at [at] saying [state] settles: OUT counts the batches it covers; HOME drops the
-  /// steps around the house and counts batches reaching beyond 15 minutes of it.
-  void _resolvePending(DateTime at, AtPlace state) {
-    if (state == AtPlace.unknown || pendingBatches.isEmpty) return;
-    final kept = <PendingBatch>[];
-    final credit = <String, int>{};
-    final limit = DateTime.now().add(const Duration(minutes: 1));
-    for (final b in pendingBatches) {
-      if (b.start.isAfter(limit)) {
-        CreditLog.add('DROPPED +${b.steps}: batch stamped in the future (${hhmm(b.start)} on ${b.day})');
-        continue;
-      }
-      if (b.ask && !b.afterHome) {
-        kept.add(b);
-        continue;
-      }
-      if (b.ask && state == AtPlace.home) {
-        kept.add(PendingBatch(day: b.day, start: b.start, end: b.end, steps: b.steps, ask: true));
-        CreditLog.add('ASK +${b.steps}: home again — Today asks');
-        continue;
-      }
-      final bool count;
-      if (state == AtPlace.out) {
-        if (b.end.isAfter(at.add(const Duration(minutes: 5)))) {
-          kept.add(b);
-          continue;
-        }
-        count = true;
-      } else if (b.afterHome) {
-        count = false;
-      } else {
-        const window = Duration(minutes: 15);
-        count = !(at.difference(b.start).abs() <= window && at.difference(b.end).abs() <= window);
-      }
-      final desc = 'batch ${hhmm(b.start)}–${hhmm(b.end)}, starts ${at.difference(b.start).inMinutes} min before the fix';
-      CreditLog.add(
-        count
-            ? 'COUNTED +${b.steps} by ${state == AtPlace.out ? 'OUT' : 'HOME (batch reaches past the 15-min home window)'} fix — $desc'
-            : 'DROPPED +${b.steps} by HOME fix — $desc',
-      );
-      if (count) credit[b.day] = (credit[b.day] ?? 0) + b.steps;
-    }
-    if (credit.isNotEmpty) {
-      final out = {...outdoorStepsPerDay};
-      credit.forEach((day, n) => out[day] = (out[day] ?? 0) + n);
-      outdoorStepsPerDay = out;
-      final d = {...days};
-      for (final day in credit.keys) {
-        if (day != _today) _raise(d, day, out[day]!);
-      }
-      days = d;
-    }
-    pendingBatches = kept;
-  }
-
-  /// Your answer to "were you outside?".
-  void answerAsk(bool outside) {
-    final asked = [
-      for (final b in pendingBatches)
-        if (b.ask && !b.afterHome) b,
-    ];
-    pendingBatches = [
-      for (final b in pendingBatches)
-        if (!b.ask || b.afterHome) b,
-    ];
-    CreditLog.add(
-      '${outside ? 'COUNTED' : 'DROPPED'} +${asked.fold(0, (s, b) => s + b.steps)}: answered "${outside ? 'outside' : 'at home'}"',
-    );
-    if (!outside) {
-      _save();
-      return;
-    }
-    for (final b in asked) {
-      _creditOutdoor(b.day, b.steps);
-    }
-  }
-
-  /// Past days from Health Connect, up to 30, once a day: the steps Nūr didn't see.
-  Future<void> _fillHistory() async {
-    final today = _today;
-    if (_fillingHistory || historyDay == today) return;
-    _fillingHistory = true;
-    try {
-      final last = DateTime.tryParse(historyDay ?? rolledOver?.$1 ?? '');
-      if (last == null) {
-        historyDay = today;
-        _save();
-        return;
-      }
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-      final earliest = DateTime(now.year, now.month, now.day - 30);
-      final d = {...days}, out = {...outdoorStepsPerDay};
-      for (
-        var day = last.isBefore(earliest) ? earliest : last;
-        day.isBefore(todayStart);
-        day = DateTime(day.year, day.month, day.day + 1)
-      ) {
-        final n = await steps.stepsOn(day);
-        if (n == null) return;
-        if (n <= 0) continue;
-        final key = dayKey(day);
-        if (placeFilterLive) {
-          final seen = rolledOver?.$1 == key ? rolledOver!.$2 : (d.containsKey(key) || out.containsKey(key) ? null : 0);
-          if (seen == null || n <= seen) continue;
-          out[key] = (out[key] ?? 0) + n - seen;
-          _raise(d, key, out[key]!);
-        } else {
-          _raise(d, key, n);
-        }
-      }
-      days = d;
-      outdoorStepsPerDay = out;
-      historyDay = today;
-      _save();
-    } finally {
-      _fillingHistory = false;
-    }
+    // In UTC: the night a clock goes forward is 23 hours, which would make 0 days.
+    return DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
   }
 
   @override
@@ -929,14 +294,15 @@ class Store extends ChangeNotifier {
   }
 
   /// Today's steps are [n]: keeps the most, and finds the light on the way. Returns what is new.
+  @override
   List<Light> setTodaySteps(int n) {
     final m = metresFor(n, strideCm);
     if (m > todayMetres || placeFilterLive) days = {...days, _today: m};
     final fresh = <Light>[
       for (final l in [
-        ...foundToday(todayMetres, DateTime.now(), goal, seenBefore),
+        ...foundToday(todayMetres, Clock.now(), goal, seenBefore),
         ...foundLong(totalKm),
-        if (isHardDay && todayMetres >= hardDayMetres) hardDayFor(DateTime.now()),
+        if (isHardDay && todayMetres >= hardDayMetres) hardDayFor(Clock.now()),
       ])
         if (!found.containsKey(l.id)) l,
     ];
@@ -946,16 +312,9 @@ class Store extends ChangeNotifier {
     return fresh;
   }
 
-  /// A walk in Nūr took [n] steps: they count today even without Health Connect.
-  void addWalk(int n) {
-    if (n <= 0) return;
-    walkSteps = {_today: (walkSteps[_today] ?? 0) + n};
-    _save();
-  }
-
   /// Out in the rain: today's light for rain is found.
   void wentOutInRain() {
-    final rain = rainFor(DateTime.now());
+    final rain = rainFor(Clock.now());
     if (found.containsKey(rain.id)) return;
     found = {...found, rain.id: _today};
     _save();
@@ -1009,11 +368,19 @@ class Store extends ChangeNotifier {
     _save();
   }
 
+  void setNightSky(String? id) {
+    nightSky = id;
+    _save();
+  }
+
+  void setPremiumUnlocked(bool on) {
+    premiumUnlocked = on;
+    _save();
+  }
+
   /// When the reminder comes today (minutes of the day): 10 minutes after Dhuhr, or [remindAt].
   int remindAtNow([DateTime? now]) {
-    final (la, ln) = (lat, lng);
-    if (!remindAfterDawn || la == null || ln == null) return remindAt;
-    final dhuhr = prayerTimesFor(now ?? DateTime.now(), la, ln)?.dhuhr;
+    final dhuhr = remindAfterDawn ? _prayerTimesOn(now ?? Clock.now())?.dhuhr : null;
     if (dhuhr == null) return remindAt;
     return (dhuhr.hour * 60 + dhuhr.minute + 10) % (24 * 60);
   }
@@ -1022,7 +389,7 @@ class Store extends ChangeNotifier {
   ReminderNext? reminderNext([DateTime? now]) {
     final next = nextReminder(now);
     if (next == null) return null;
-    final n = now ?? DateTime.now();
+    final n = now ?? Clock.now();
     if (next.day == n.day) return ReminderNext.today;
     return progress >= 1 ? ReminderNext.full : ReminderNext.passed;
   }
@@ -1030,10 +397,10 @@ class Store extends ChangeNotifier {
   /// When the next reminder comes, or null when it is off.
   DateTime? nextReminder([DateTime? now]) {
     if (!remind) return null;
-    final n = now ?? DateTime.now();
+    final n = now ?? Clock.now();
     final at = remindAtNow(n);
     final today = DateTime(n.year, n.month, n.day, at ~/ 60, at % 60);
-    return today.isAfter(n) && progress < 1 ? today : today.add(const Duration(days: 1));
+    return today.isAfter(n) && progress < 1 ? today : DateTime(n.year, n.month, n.day + 1, at ~/ 60, at % 60);
   }
 
   /// Plans the daily reminder again (call on start): none on days the goal is already reached.
@@ -1045,6 +412,7 @@ class Store extends ChangeNotifier {
         skipToday: progress >= 1,
         title: l.appTitle,
         lines: [l.reminder0, l.reminder1, l.reminder2, l.reminder3, l.reminder4, l.reminder5, l.reminder6],
+        channel: l.dailyReminder,
       );
     } catch (e) {
       debugPrint('Could not plan the reminder: $e');
@@ -1073,7 +441,7 @@ class Store extends ChangeNotifier {
     _save();
   }
 
-  String get _zone => DateTime.now().timeZoneName;
+  String get _zone => Clock.now().timeZoneName;
 
   /// Precise location is on (approximate can't tell usual places apart).
   Future<bool> locationIsPreciseEnough() => _gate.precisionAvailable();
@@ -1088,15 +456,7 @@ class Store extends ChangeNotifier {
   }
 
   /// A location to work with: the kept one, or a first one now. False if not allowed or not found.
-  Future<bool> _ensureLocation() async {
-    if (!await ensureLocationPermission()) return false;
-    if (lat == null) {
-      final fix = await location.current();
-      if (fix == null) return false;
-      _setLocation(fix.$1, fix.$2, DateTime.now());
-    }
-    return lat != null;
-  }
+  Future<bool> _ensureLocation() => lat == null ? updateLocation() : ensureLocationPermission();
 
   Future<void> allowLocation() async {
     await _ensureLocation();
@@ -1108,7 +468,7 @@ class Store extends ChangeNotifier {
     if (!await ensureLocationPermission()) return false;
     final fix = await location.current();
     if (fix == null) return false;
-    _setLocation(fix.$1, fix.$2, DateTime.now());
+    _setLocation(fix.$1, fix.$2, Clock.now());
     return true;
   }
 
@@ -1130,6 +490,7 @@ class Store extends ChangeNotifier {
 
   /// When travelling, the kept place follows: from the place the phone already knows, or a new fix
   /// after a change of time zone. Without tracking: only this one place is kept.
+  @override
   Future<void> followLocation() async {
     if (lat == null || !await location.allowed()) return;
     final last = await location.lastKnown();
@@ -1141,15 +502,16 @@ class Store extends ChangeNotifier {
     _save();
     if (before == null) return;
     final fix = await location.current();
-    if (fix != null) _follow(fix.$1, fix.$2, DateTime.now(), 0);
+    if (fix != null) _follow(fix.$1, fix.$2, Clock.now(), 0);
   }
 
   /// Takes [lat], [lng] (seen at [at], to [accuracyM]) as the new place if it is a day fresh, newer
   /// than the kept one, and clearly more than 10 km from it.
+  @override
   bool _follow(double lat, double lng, DateTime at, double accuracyM) {
     final (keptLat, keptLng) = (this.lat, this.lng);
     if (keptLat == null || keptLng == null) return false;
-    if (accuracyM > 5000 || DateTime.now().difference(at) > const Duration(days: 1)) return false;
+    if (accuracyM > 5000 || Clock.now().difference(at) > const Duration(days: 1)) return false;
     if (locationAt != null && !at.isAfter(locationAt!)) return false;
     if (haversineM(keptLat, keptLng, lat, lng) <= accuracyM + 10000) return false;
     _setLocation(lat, lng, at);
@@ -1174,7 +536,7 @@ class Store extends ChangeNotifier {
     String dist(num metres) => distanceText(metres, m: l.unitM, km: l.unitKm);
     final newDaySub = l.ofGoal(dist(goal));
     final label = isHardDay ? l.hardDayHeading : (progress >= 1 ? l.fullLightToday : l.todaysLight);
-    final push = (label, dist(todayMetres), l.ofGoal(dist(todayGoal)), appearance, dayKey(DateTime.now()), newDaySub, lang);
+    final push = (label, dist(todayMetres), l.ofGoal(dist(todayGoal)), appearance, dayKey(Clock.now()), newDaySub, lang);
     if (push == _lastWidgetPush) return;
     _lastWidgetPush = push;
     homeWidget.update(
@@ -1191,9 +553,8 @@ class Store extends ChangeNotifier {
   void _pushPrayerWidgetUpdate() {
     final l = lookupL(Locale(lang));
     final appearance = _widgetAppearance;
-    final now = DateTime.now();
-    final (la, ln) = (lat, lng);
-    final t = showPrayerTimes && la != null && ln != null ? prayerTimesFor(now, la, ln) : null;
+    final now = Clock.now();
+    final t = showPrayerTimes ? _prayerTimesOn(now) : null;
     var at = const <DateTime>[];
     var rows = const <(String, String)>[];
     DateTime? tomorrowFajr;
@@ -1207,7 +568,7 @@ class Store extends ChangeNotifier {
         l.prayerIsha,
       ];
       rows = [for (final (i, time) in at.indexed) (names[i], hhmm(time))];
-      tomorrowFajr = prayerTimesFor(now.add(const Duration(days: 1)), la!, ln!)?.fajr;
+      tomorrowFajr = _prayerTimesOn(DateTime(now.year, now.month, now.day + 1))?.fajr;
     }
     final on = t != null;
     final push = (
@@ -1242,7 +603,7 @@ class Store extends ChangeNotifier {
 
   /// For testing (Diagnostics): every light found, as of yesterday.
   void debugFindAll() {
-    final now = DateTime.now();
+    final now = Clock.now();
     final yesterday = dayKey(DateTime(now.year, now.month, now.day - 1));
     found = {...found};
     for (final l in allLights) {
@@ -1253,13 +614,13 @@ class Store extends ChangeNotifier {
 
   void forgetAll() {
     days = {};
-    stepsToday = 0;
-    walkSteps = {};
     found = {};
     hardDayOn = null;
+    _forgetSteps();
     _save();
   }
 
+  @override
   void _save() {
     _prefs?.setString(
       _key,
@@ -1275,10 +636,11 @@ class Store extends ChangeNotifier {
         'showIshraq': showIshraq,
         'placesHintDay': placesHintDay,
         'days': days,
-        'walkSteps': walkSteps,
         'found': found,
         'hardDayOn': hardDayOn,
         'showPrayerTimes': showPrayerTimes,
+        'nightSky': nightSky,
+        'premiumUnlocked': premiumUnlocked,
         'widgetThemeId': widgetThemeId,
         'widgetBackgroundOpacity': widgetBackgroundOpacity,
         'widgetPanelOpacity': widgetPanelOpacity,
@@ -1289,26 +651,7 @@ class Store extends ChangeNotifier {
         'locationAt': locationAt?.millisecondsSinceEpoch,
         'locationZone': locationZone,
         'lng': lng,
-        'steps': {
-          'day': _stepsDay,
-          'n': stepsToday,
-          'rawDay': _rawDay,
-          'raw': _rawLast,
-          'rawSteps': _rawSteps,
-          'rawAt': _rawAt?.millisecondsSinceEpoch,
-          'seenAt': seenAt?.millisecondsSinceEpoch,
-          'historyDay': historyDay,
-          'rolledOver': rolledOver == null ? null : {'day': rolledOver!.$1, 'n': rolledOver!.$2},
-          'installDay': installDay,
-          'beforeInstall': beforeInstall,
-        },
-        'countOnlyOutdoor': countOnlyOutdoor,
-        'outdoorStepsPerDay': outdoorStepsPerDay,
-        'pendingBatches': [for (final b in pendingBatches) b.toJson()],
-        'placeState': placeState.name,
-        'lastVerdict': lastVerdict.name,
-        'lastPlaceCheckAt': lastPlaceCheckAt?.millisecondsSinceEpoch,
-        'lastPlaceCheckFix': lastPlaceCheckFix?.toJson(),
+        ..._stepsJson(),
       }),
     );
     _pushWidgetUpdate();
@@ -1333,11 +676,12 @@ class Store extends ChangeNotifier {
     showHijriDate = j['showHijriDate'] as bool? ?? false;
     showIshraq = j['showIshraq'] as bool? ?? false;
     placesHintDay = j['placesHintDay'] as String?;
-    days = {for (final e in (j['days'] as Map? ?? {}).entries) e.key as String: e.value as int};
-    walkSteps = {for (final e in (j['walkSteps'] as Map? ?? {}).entries) e.key as String: e.value as int};
-    found = {for (final e in (j['found'] as Map? ?? {}).entries) e.key as String: e.value as String};
+    days = _map(j['days']);
+    found = _map(j['found']);
     hardDayOn = j['hardDayOn'] as String?;
     showPrayerTimes = j['showPrayerTimes'] as bool? ?? false;
+    nightSky = j['nightSky'] as String?;
+    premiumUnlocked = j['premiumUnlocked'] as bool? ?? false;
     widgetThemeId = widgetThemes.any((t) => t.id == j['widgetThemeId']) ? j['widgetThemeId'] as String : 'night';
     widgetBackgroundOpacity = ((j['widgetBackgroundOpacity'] as num?)?.toDouble() ?? 1).clamp(0.0, 1.0);
     widgetPanelOpacity = ((j['widgetPanelOpacity'] as num?)?.toDouble() ?? 0.6).clamp(0.0, 1.0);
@@ -1345,58 +689,18 @@ class Store extends ChangeNotifier {
     customWidgetPanel = (j['customWidgetPanel'] as num?)?.toInt();
     customWidgetFont = (j['customWidgetFont'] as num?)?.toInt();
     lat = j['lat'] as double?;
-    final at = j['locationAt'] as int?;
-    locationAt = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+    locationAt = _time(j['locationAt']);
     locationZone = j['locationZone'] as String?;
     lng = j['lng'] as double?;
-    if (j['steps'] case final Map st) {
-      _stepsDay = st['day'] as String?;
-      stepsToday = st['n'] as int? ?? 0;
-      _rawDay = st['rawDay'] as String?;
-      _rawLast = st['raw'] as int? ?? 0;
-      _rawSteps = st['rawSteps'] as int? ?? 0;
-      final rawAt = st['rawAt'] as int?;
-      _rawAt = rawAt == null ? null : DateTime.fromMillisecondsSinceEpoch(rawAt);
-      final seen = st['seenAt'] as int?;
-      seenAt = seen == null ? null : DateTime.fromMillisecondsSinceEpoch(seen);
-      historyDay = st['historyDay'] as String?;
-      if (st['rolledOver'] case {'day': final String day, 'n': final int n}) rolledOver = (day, n);
-      installDay = st['installDay'] as String?;
-      beforeInstall = st['beforeInstall'] as int?;
-    }
-    countOnlyOutdoor = j['countOnlyOutdoor'] as bool? ?? false;
-    outdoorStepsPerDay = {for (final e in (j['outdoorStepsPerDay'] as Map? ?? {}).entries) e.key as String: e.value as int};
-    // Steps held for more than 48 hours: no check will settle them now. Those left after a HOME check
-    // (the step timeline found no walk in them) were around the house; the rest count.
-    final cutoff = DateTime.now().subtract(const Duration(hours: 48));
-    pendingBatches = [];
-    for (final x in j['pendingBatches'] as List? ?? const []) {
-      if (x is! Map<String, dynamic>) continue;
-      final b = PendingBatch.fromJson(x);
-      if (b == null) continue;
-      if (b.end.isAfter(cutoff)) {
-        pendingBatches.add(b);
-        continue;
-      }
-      if (b.afterHome && !b.ask) {
-        CreditLog.add('DROPPED +${b.steps} on app start: steps after a HOME check from ${b.day}, older than 48 h');
-        continue;
-      }
-      CreditLog.add('COUNTED +${b.steps} on app start: pending batch from ${b.day} older than 48 h');
-      outdoorStepsPerDay[b.day] = (outdoorStepsPerDay[b.day] ?? 0) + b.steps;
-      _raise(days, b.day, outdoorStepsPerDay[b.day]!);
-    }
-    AtPlace? atPlace(Object? name) => AtPlace.values.asNameMap()[name];
-    lastVerdict = atPlace(j['lastVerdict'] ?? j['placeState']) ?? AtPlace.unknown;
-    // The last check still counts if it was within 15 minutes.
-    final checked = j['lastPlaceCheckAt'] as int?;
-    if (checked != null && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(checked)).abs() <= const Duration(minutes: 15)) {
-      lastPlaceCheckAt = DateTime.fromMillisecondsSinceEpoch(checked);
-      placeState = atPlace(j['placeState']) ?? AtPlace.unknown;
-      lastPlaceCheckFix = LocationFix.fromJson(j['lastPlaceCheckFix']);
-    }
+    _readSteps(j); // after the days and the stride: old steps may count on past days
   }
 }
+
+/// [m] (saved JSON) as a map of [V]s by day or id.
+Map<String, V> _map<V>(Object? m) => {for (final e in (m as Map? ?? {}).entries) e.key as String: e.value as V};
+
+/// [ms] (saved JSON: milliseconds since 1970) as a time, or null.
+DateTime? _time(Object? ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms as int);
 
 class StoreScope extends InheritedNotifier<Store> {
   const StoreScope({super.key, required Store super.notifier, required super.child});

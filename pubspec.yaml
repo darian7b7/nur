@@ -35,9 +35,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
-  # Android flavors (android/app/build.gradle.kts): prod is the real app, dev is "Nūr Dev"
-  # (dev.darian.nur) to install next to it.
-  default-flavor: prod
   uses-material-design: true
   # The app's words: lib/l10n/app_<language>.arb (see l10n.yaml).
   generate: true

@@ -20,7 +20,7 @@ class Collection extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     const ink = cream;
-    final muted = ink.withValues(alpha: 0.65);
+    const muted = creamMuted;
     final all = allLights;
     final count = all.where((l) => store.found.containsKey(l.id)).length;
     final week = store.lastWeek();
@@ -42,7 +42,6 @@ class Collection extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: night,
       appBar: AppBar(backgroundColor: night, foregroundColor: ink, title: Text(l.yourLight), surfaceTintColor: Colors.transparent),
       body: Center(
         child: ConstrainedBox(
@@ -107,11 +106,7 @@ class Collection extends StatelessWidget {
               ...section(l.harderDays, [...hardDays, ...rains], l.waitingHarder),
               const SizedBox(height: 14),
               header(l.whyWeWalk),
-              for (final l in why)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: LightCard(light: l, progress: 0),
-                ),
+              for (final l in why) _card(l),
             ],
           ),
         ),
@@ -126,14 +121,14 @@ List<Widget> _found(List<Light> lights, Store store) {
     for (final l in lights)
       if (store.found.containsKey(l.id)) l,
   ]..sort((a, b) => store.found[b.id]!.compareTo(store.found[a.id]!));
-  return [
-    for (final l in found)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: LightCard(light: l, progress: 0),
-      ),
-  ];
+  return [for (final l in found) _card(l)];
 }
+
+/// A light in the collection, as its card.
+Widget _card(Light l) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: LightCard(light: l, progress: 0),
+);
 
 /// How many are still waiting, without a long list of locks.
 class _Waiting extends StatelessWidget {
@@ -175,12 +170,7 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const ink = cream;
-    if (foundOn != null) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: LightCard(light: light, progress: 0),
-      );
-    }
+    if (foundOn != null) return _card(light);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
@@ -219,7 +209,7 @@ class _Figure extends StatelessWidget {
         children: [
           Text(value, style: const TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(color: ink.withValues(alpha: 0.65), fontSize: 12, height: 1.25)),
+          Text(label, style: TextStyle(color: creamMuted, fontSize: 12, height: 1.25)),
         ],
       ),
     );

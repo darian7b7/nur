@@ -3,11 +3,14 @@ package com.darian.nur
 import android.content.Context
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sign
@@ -23,12 +26,12 @@ object PrayerTimes {
     fun validPlace(lat: Double, lng: Double) = !lat.isNaN() && !lng.isNaN() && abs(lat) <= 90.0 && abs(lng) <= 180.0
 
     /** Yesterday's to the day after tomorrow's prayers in order, or null without a place or today. */
-    fun around(context: Context, data: WidgetData, today: LocalDate): List<Prayer>? {
+    fun around(context: Context, data: WidgetData, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Prayer>? {
         val (lat, lng) = placeOf(context, data) ?: return null
         val prayers = ArrayList<Prayer>(20)
         for (offset in -1L..2L) {
             val day = today.plusDays(offset)
-            val times = forDay(day, lat, lng)
+            val times = forDay(day, lat, lng, zone)
             if (times == null) {
                 if (offset == 0L) return null
                 continue
@@ -55,44 +58,113 @@ object PrayerTimes {
         }
     }
 
-    /** Fajr, Dhuhr, Asr, Maghrib and Isha on [day] (epoch ms), or null. */
-    private fun forDay(day: LocalDate, latitude: Double, lng: Double): LongArray? {
-        if (latitude.isNaN() || lng.isNaN() || abs(latitude) > 90.0) return null
-        val g = (day.dayOfYear - 1) * 0.01721420632103996
-        val eqTime = (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) - 0.040849 * sin(2 * g)) * 229.18
-        val decl = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) +
-            0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
-        val noon = 720.0 - 4.0 * lng - eqTime
+    /** The UTC day whose noon at [lng] falls on [day] in [zone], as solarDayFor in sun_times.dart: mostly
+     *  the same date; where the clocks run far from the sun (Samoa, Tonga, Kiribati, the Chatham
+     *  Islands), the day before or after, so that Friday's Dhuhr is Friday's. */
+    fun solarDay(day: LocalDate, lng: Double, zone: ZoneId): LocalDate {
+        val utcMidnight = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val roughNoon = utcMidnight + roundAsDart(720.0 - 4.0 * lng) * 60_000
+        val localNoon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        // Whole minutes (as Dart's inMinutes), then days; exactly 12 hours apart rounds as Dart does.
+        val minutes = (localNoon - roughNoon) / 60_000
+        return day.plusDays(roundAsDart(minutes / 1440.0))
+    }
+
+    /** Fajr, Dhuhr, Asr, Maghrib and Isha on [localDay] in [zone] (epoch ms), or null: as prayerTimesFor
+     *  in sun_times.dart, step for step, so the widget and the alarms show what Nūr shows. */
+    fun forDay(localDay: LocalDate, latitude: Double, lng: Double, zone: ZoneId = ZoneId.systemDefault()): LongArray? {
+        if (!validPlace(latitude, lng)) return null
+        val day = solarDay(localDay, lng, zone)
+        val midnight = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        fun moment(minutes: Double): Long = midnight + roundAsDart(minutes * 60_000.0)
+
+        // Noon (minutes after the UTC day's midnight), with the equation of time at noon itself.
+        var noon = 720.0 - 4.0 * lng
+        repeat(2) { noon = 720.0 - 4.0 * lng - sunAt(moment(noon)).second }
+        val noonDecl = sunAt(moment(noon)).first
+
+        // Sunrise, noon, Asr and sunset each at least 15 minutes apart, with an hour of night.
+        fun distinct(lat: Double): Boolean {
+            val rise = minutesFromNoon(noonDecl, lat, -0.833)
+            val asr = minutesFromNoon(noonDecl, lat, asrElevation(noonDecl, lat))
+            return rise != null && asr != null && asr >= 15.0 && rise - 15.0 >= asr && 1440.0 - 2.0 * rise >= 60.0
+        }
 
         var lat = latitude
-        while (true) {
-            val rise = minutesFromNoon(decl, lat, -0.833)
-            val asr = minutesFromNoon(decl, lat, asrElevation(decl, lat))
-            if ((rise != null && asr != null && asr >= 15.0 && asr <= rise - 15.0) || abs(lat) < 1.0) break
-            lat -= sign(lat)
-        }
-        val rise = minutesFromNoon(decl, lat, -0.833) ?: return null
-        val asr = minutesFromNoon(decl, lat, asrElevation(decl, lat)) ?: return null
-        val night = 1440.0 - 2.0 * rise
-        val fajr = minOf(minutesFromNoon(decl, lat, -18.0) ?: Double.MAX_VALUE, rise + 0.3 * night)
-        val isha = minOf(minutesFromNoon(decl, lat, -17.0) ?: Double.MAX_VALUE, rise + 0.2833333333333333 * night)
+        while (!distinct(lat) && abs(lat) >= 1.0) lat -= sign(lat)
+        if (!distinct(lat)) return null
 
-        val midnight = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        return longArrayOf(at(midnight, noon - fajr), at(midnight, noon), at(midnight, noon + asr), at(midnight, noon + rise), at(midnight, noon + isha))
+        // When the sun is at [elevation] before ([side] -1) or after (+1) noon, the sun worked out again
+        // at that moment; null if it doesn't get there.
+        fun sunTime(elevation: Double, side: Int): Double? {
+            var m = noon
+            for (i in 0 until 3) {
+                val (decl, eqTime) = sunAt(moment(m))
+                val h = minutesFromNoon(decl, lat, elevation) ?: return if (i == 0) null else m
+                m = 720.0 - 4.0 * lng - eqTime + side * h
+            }
+            return m
+        }
+
+        val rise = sunTime(-0.833, -1) ?: return null
+        val set = sunTime(-0.833, 1) ?: return null
+        val asr = sunTime(asrElevation(noonDecl, lat), 1) ?: return null
+        val night = 1440.0 - (set - rise)
+        val fajrLimit = rise - night * 0.3
+        val ishaLimit = set + night * 0.2833333333333333
+        val fajr = maxOf(sunTime(-18.0, -1) ?: fajrLimit, fajrLimit)
+        val isha = minOf(sunTime(-17.0, 1) ?: ishaLimit, ishaLimit)
+
+        // Maghrib rounded up (never before sunset), the rest to the nearest minute.
+        return longArrayOf(
+            nearest(midnight, fajr),
+            nearest(midnight, noon),
+            nearest(midnight, asr),
+            midnight + ceil(set).toLong() * 60_000,
+            nearest(midnight, isha),
+        )
     }
+
+    /** The sun's declination (radians) and the equation of time (minutes) at [epochMs]: Meeus, as
+     *  sunAt in sun_times.dart. */
+    private fun sunAt(epochMs: Long): Pair<Double, Double> {
+        val c = (epochMs / 86_400_000.0 + 2440587.5 - 2451545.0) / 36525.0
+        val l0 = (280.46646 + c * (36000.76983 + c * 0.0003032)).mod(360.0)
+        val m = 357.52911 + c * (35999.05029 - 0.0001537 * c)
+        val e = 0.016708634 - c * (0.000042037 + 0.0000001267 * c)
+        val centre = sin(rad(m)) * (1.914602 - c * (0.004817 + 0.000014 * c)) +
+            sin(rad(2 * m)) * (0.019993 - 0.000101 * c) +
+            sin(rad(3 * m)) * 0.000289
+        val omega = 125.04 - 1934.136 * c
+        val lambda = l0 + centre - 0.00569 - 0.00478 * sin(rad(omega))
+        val obliquity = 23 + (26 + (21.448 - c * (46.815 + c * (0.00059 - c * 0.001813))) / 60) / 60 + 0.00256 * cos(rad(omega))
+        val declination = asin(sin(rad(obliquity)) * sin(rad(lambda)))
+        val y = tan(rad(obliquity) / 2).let { it * it }
+        val eqTime = 4 * deg(
+            y * sin(rad(2 * l0)) -
+                2 * e * sin(rad(m)) +
+                4 * e * y * sin(rad(m)) * cos(rad(2 * l0)) -
+                0.5 * y * y * sin(rad(4 * l0)) -
+                1.25 * e * e * sin(rad(2 * m)),
+        )
+        return declination to eqTime
+    }
+
+    private fun rad(deg: Double) = deg * PI / 180
+    private fun deg(rad: Double) = rad * 180 / PI
 
     private fun minutesFromNoon(decl: Double, lat: Double, elevation: Double): Double? {
         val l = lat * PI / 180
         val c = (sin(elevation * PI / 180) - sin(decl) * sin(l)) / (cos(decl) * cos(l))
-        if (c < -1.0 || c > 1.0) return null
+        if (c.isNaN() || c < -1.0 || c > 1.0) return null
         return acos(c) * 180 / PI * 4
     }
 
     private fun asrElevation(decl: Double, lat: Double) = atan(1.0 / (tan(abs(lat * PI / 180 - decl)) + 1.0)) * 180 / PI
 
     /** [minutes] after [midnight], rounded half away from zero as Dart does. */
-    private fun at(midnight: Long, minutes: Double): Long {
-        val rounded = if (minutes >= 0) floor(minutes + 0.5).toLong() else -floor(-minutes + 0.5).toLong()
-        return midnight + rounded * 60_000
-    }
+    private fun nearest(midnight: Long, minutes: Double): Long = midnight + roundAsDart(minutes) * 60_000
+
+    /** [x] rounded half away from zero, as Dart's round() (Kotlin's rounds halves up or to even). */
+    private fun roundAsDart(x: Double): Long = if (x >= 0) floor(x + 0.5).toLong() else -floor(-x + 0.5).toLong()
 }

@@ -7,8 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/hijri.dart';
 import '../core/light.dart';
 import '../core/sun_times.dart';
+import '../dev_tools.dart';
 import '../store.dart';
 import 'location_access.dart';
+import 'night_skies.dart';
 import 'number_field.dart';
 import 'pin_widget_row.dart';
 import 'places_ui.dart';
@@ -21,13 +23,7 @@ import 'words.dart';
 /// Where Settings opens scrolled to.
 enum SettingsAnchor { places }
 
-void showSettings(BuildContext context, {SettingsAnchor? anchor}) => showModalBottomSheet<void>(
-  context: context,
-  useSafeArea: true, // the handle stays below the status bar, so it can be pulled
-  isScrollControlled: true,
-  backgroundColor: night,
-  builder: (_) => _Settings(anchor),
-);
+void showSettings(BuildContext context, {SettingsAnchor? anchor}) => showNightSheet<void>(context, (_) => _Settings(anchor));
 
 const goals = [1000, 2000, 3000, 5000, 8000];
 
@@ -70,7 +66,7 @@ class _SettingsState extends State<_Settings> {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final l = context.l;
-    final muted = cream.withValues(alpha: 0.65);
+    const muted = creamMuted;
     Widget heading(String s) => Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 8),
       child: Text(
@@ -98,14 +94,16 @@ class _SettingsState extends State<_Settings> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // A long press shows the welcome pages again at the next start.
+            // Hold "Settings": the welcome pages again at the next start (developer builds only).
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onLongPress: () {
-                store.replayOnboarding();
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Onboarding will replay next launch. Close and reopen Nūr.')));
-              },
+              onLongPress: devTools
+                  ? () {
+                      store.replayOnboarding();
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(const SnackBar(content: Text('Onboarding will replay next launch. Close and reopen Nūr.')));
+                    }
+                  : null,
               child: Text(
                 l.settings,
                 style: const TextStyle(color: cream, fontSize: 24, fontWeight: FontWeight.w700),
@@ -259,6 +257,8 @@ class _SettingsState extends State<_Settings> {
                 ],
               ),
             ),
+            // Premium, someday: developer builds only for now (unlocked in Diagnostics). Not translated yet.
+            if (devTools) ...[heading('Night skies · dev'), card(const NightSkyPicker())],
             heading(l.yourSteps),
             card(
               Padding(
@@ -267,12 +267,7 @@ class _SettingsState extends State<_Settings> {
               ),
             ),
             heading(l.locationTitle),
-            card(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: LocationAccess(ink: cream, muted: muted, accent: gold),
-              ),
-            ),
+            card(Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: const LocationAccess())),
             heading(l.helpAndContact),
             const RepaintBoundary(child: SupportSection()),
             heading(l.aboutNur),

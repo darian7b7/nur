@@ -2,6 +2,8 @@
     <!-- Steps: read from Health Connect (what the phone already counts), and live during a walk from the
          phone's step sensor. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <!-- When you walked while Nūr was closed (activity recognition): below Android 10, its own permission. -->
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.health.READ_STEPS"/>
     <!-- Your approximate place, only if you allow it: prayer times, the Qibla, your usual places. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -11,7 +13,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <application
-        android:label="${appLabel}"
+        android:label="Nūr"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -56,13 +58,13 @@
             android:name="flutterEmbedding"
             android:value="2" />
         <!-- The home screen widgets: today's walk, and the prayer times. -->
-        <receiver android:name=".NurWidgetProvider" android:label="Nūr — Today's walk" android:exported="true">
+        <receiver android:name=".NurWidgetProvider" android:label="@string/widget_walk" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/nur_widget_info"/>
         </receiver>
-        <receiver android:name=".NurPrayerWidgetProvider" android:label="Nūr — Prayer times" android:exported="true">
+        <receiver android:name=".NurPrayerWidgetProvider" android:label="@string/widget_prayer" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
@@ -83,6 +85,8 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
+        <!-- Activity recognition: when you started and stopped walking, also while Nūr is closed. -->
+        <receiver android:name=".WalkDetectionReceiver" android:exported="false"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>

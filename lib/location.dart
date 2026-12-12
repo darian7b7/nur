@@ -19,6 +19,9 @@ abstract class LocationSource {
   Future<({double accuracyM, DateTime at, double lat, double lng})?> lastKnown();
 }
 
+/// Whether [p] lets Nūr read the location (while open, or always).
+bool locationGranted(LocationPermission p) => p == LocationPermission.whileInUse || p == LocationPermission.always;
+
 class PhoneLocation implements LocationSource {
   static const _settings = LocationSettings(accuracy: LocationAccuracy.low);
 
@@ -26,7 +29,7 @@ class PhoneLocation implements LocationSource {
   Future<bool> allowed() async {
     try {
       final p = await Geolocator.checkPermission();
-      return p == LocationPermission.whileInUse || p == LocationPermission.always;
+      return locationGranted(p);
     } catch (_) {
       return false;
     }
@@ -41,7 +44,7 @@ class PhoneLocation implements LocationSource {
         await openAppSettings(); // Android won't ask again: the switch is there
         return false;
       }
-      return p == LocationPermission.whileInUse || p == LocationPermission.always;
+      return locationGranted(p);
     } catch (e) {
       debugPrint('Could not ask for location: $e');
       return false;
