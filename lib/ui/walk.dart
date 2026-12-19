@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../clock.dart';
 import '../core/light.dart';
 import '../store.dart';
 import 'light_card.dart';
-import 'night_skies.dart';
 import 'sky.dart';
 import 'theme.dart';
 import 'words.dart';
@@ -43,7 +43,13 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     // No wake lock: the screen may sleep in your pocket, and the step counter keeps counting.
-    _ticker = createTicker((e) => setState(() => _elapsed = e))..start();
+    // The clock changes once a second: only then is the screen built again (the sky moves on its own,
+    // its sun and moon once a minute, as on Today).
+    _ticker = createTicker((e) {
+      final next = e.inSeconds != _elapsed.inSeconds;
+      _elapsed = e;
+      if (next) setState(() {});
+    })..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _before = _store.onFound;
       _store.onFound = (fresh) => _found(fresh.last); // light found on the walk shows here
@@ -71,7 +77,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
 
   void _found(Light l) {
     if (!mounted) return;
-    HapticFeedback.mediumImpact();
+    HapticFeedback.mediumImpact(); // felt in the hand: look, a light
     setState(() => _justFound = l);
     _hideFound?.cancel();
     _hideFound = Timer(const Duration(seconds: 12), () {
@@ -108,7 +114,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
     StoreScope.of(context); // follow the steps
     final noSensor = !_store.liveWorks && _steps == 0; // Health Connect may still bring the steps
     final clock = '${_elapsed.inMinutes}:${(_elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
-    final next = nextToday(_store.todayMetres, DateTime.now(), _store.goal, _store.seenBefore);
+    final next = nextToday(_store.todayMetres, Clock.now(), _store.goal, _store.seenBefore);
     final target = _store.progress;
 
     return PopScope(
@@ -122,9 +128,8 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
           lat: _store.lat,
           lng: _store.lng,
           realTime: true,
-          night: shownNightSky(_store), // the walk under the same sky as Today
           builder: (context, p) {
-            final ink = inkOn(p), muted = mutedOn(p);
+            final ink = inkOn(p), muted = mutedOn(p), low = mutedOnLand(target); // low: on the hills
             return SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -192,9 +197,9 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
                                             ? SizedBox(
                                                 key: const ValueKey('next'),
                                                 height: 24,
-                                                child: Text(context.nextLight(next), style: TextStyle(color: muted)),
+                                                child: Text(context.nextLight(next), style: TextStyle(color: low)),
                                               )
-                                            : LightCard(key: ValueKey(_justFound!.id), light: _justFound!, progress: p, label: context.l.lightFound),
+                                            : LightCard(key: ValueKey(_justFound!.id), light: _justFound!, progress: p, label: _store.foundBefore(_justFound!) ? context.l.lightFoundAgain : context.l.lightFound),
                                       ),
                                     ],
                                   ),
@@ -204,7 +209,7 @@ class _WalkScreenState extends State<WalkScreen> with SingleTickerProviderStateM
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Text(context.l.pocket, style: TextStyle(color: muted, fontSize: 13)),
+                        Text(context.l.pocket, style: TextStyle(color: low, fontSize: 13)),
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
@@ -258,7 +263,7 @@ class _WalkDone extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             if (fresh.isNotEmpty) ...[
-              LightCard(light: fresh.last, progress: 0, label: fresh.length > 1 ? l.lightsFound : l.lightFound, maxLines: 6),
+              LightCard(light: fresh.last, progress: 0, label: fresh.length > 1 ? l.lightsFound : StoreScope.of(context).foundBefore(fresh.last) ? l.lightFoundAgain : l.lightFound, maxLines: 6),
               const SizedBox(height: 18),
             ] else
               Padding(

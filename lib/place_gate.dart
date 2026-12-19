@@ -100,14 +100,16 @@ class LocationGate {
   /// A fix that [settles] it (for a place check: puts you HOME or OUT; without: within 50 m): the last
   /// known position if fresh, else the first such while following the phone's position for up to
   /// [wait]. When none does by then, the most accurate fresh one. A rough first fix (cell towers, GPS
-  /// still searching) doesn't end the read: a better one may follow.
-  Future<LocationFix?> read({bool Function(LocationFix fix)? settles}) async {
+  /// still searching) doesn't end the read: a better one may follow. With [newerThan]: only a fix from
+  /// after it (the phone hands back the last one for a while, also when you have walked on since).
+  Future<LocationFix?> read({bool Function(LocationFix fix)? settles, DateTime? newerThan}) async {
     if (!await precisionAvailable()) return null;
     bool done(LocationFix f) => f.accuracy <= 10 || (settles?.call(f) ?? f.accuracy <= 50);
+    LocationFix? usable(LocationFix? f) => newerThan != null && f != null && !f.at.isAfter(newerThan) ? null : _fresh(f);
     try {
       final known = await lastKnown();
       before = known;
-      var best = _fresh(known);
+      var best = usable(known);
       if (best != null && done(best)) return best;
       final end = Completer<void>();
       void finish() {
@@ -116,7 +118,7 @@ class LocationGate {
 
       final sub = positions().listen(
         (p) {
-          final f = _fresh(p);
+          final f = usable(p);
           if (f == null) return;
           if (best == null || f.accuracy <= best!.accuracy) best = f;
           if (done(f)) {

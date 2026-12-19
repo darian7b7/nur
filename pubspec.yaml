@@ -2,7 +2,7 @@ name: nur
 description: "Nūr: walk into the light. Verses and hadith along your daily walk."
 publish_to: 'none'
 
-version: 0.0.5+8
+version: 0.0.6+8
 
 environment:
   sdk: ^3.13.5
@@ -56,3 +56,12 @@ flutter:
         - asset: assets/fonts/NotoSansArabic-Regular.ttf
         - asset: assets/fonts/NotoSansArabic-Bold.ttf
           weight: 700
+    # Roboto 3.016 (SIL Open Font License, assets/fonts/Roboto-OFL.txt): every Latin and Cyrillic
+    # letter, the same on every phone. Without it each phone uses its own: Samsung's font on a Galaxy,
+    # and there the digits came from Noto Sans Arabic. Variable (weights 100 to 900), upright and
+    # italic, cut to Latin, Cyrillic and punctuation.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
+        - asset: assets/fonts/Roboto-Italic.ttf
+          style: italic

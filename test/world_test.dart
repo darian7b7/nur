@@ -348,10 +348,12 @@ void main() {
       }
 
       final failures = <String>[];
+      // The sun alone: 18° and 17°, without the minute after noon the methods add to Dhuhr.
+      const sun = (id: 'sun', fajr: 18.0, isha: 17.0, ishaAfter: 0, ramadanIshaAfter: 0, shift: [0, 0, 0, 0, 0, 0]);
       for (final c in cities) {
         if (c.lat.abs() > 60) continue; // far north and south the times are adjusted by design
         for (final day in daysOf(2026)) {
-          final t = prayerTimesFor(day, c.lat, c.lng)!;
+          final t = prayerTimesFor(day, c.lat, c.lng, method: sun)!;
           final noon = refNoon(t.dhuhr, c.lng);
           final rise = refAt(noon, c.lat, -0.833, rising: true);
           final set = refAt(noon, c.lat, -0.833, rising: false);
@@ -488,6 +490,103 @@ void main() {
           expect(at, want, reason: '${c.name} $day');
         }
       }
+    });
+  });
+
+  group('prayer times by method, Asr and the mosque\'s minutes', () {
+    const lat = 41.0082, lng = 28.9784; // Istanbul
+    final day = DateTime(2026, 6, 10);
+    const sun = (id: 'sun', fajr: 18.0, isha: 17.0, ishaAfter: 0, ramadanIshaAfter: 0, shift: [0, 0, 0, 0, 0, 0]);
+    PrayerMethod by(String id) => prayerMethods.firstWhere((m) => m.id == id);
+    Duration apart(DateTime a, DateTime b) => a.difference(b);
+
+    test('each method: its angles, its fixed Isha, the minutes it adds', () {
+      final plain = prayerTimesFor(day, lat, lng, method: sun)!;
+      final turkey = prayerTimesFor(day, lat, lng, method: by('turkey'))!;
+      expect(apart(turkey.sunrise, plain.sunrise).inMinutes, inInclusiveRange(-8, -7));
+      expect(apart(turkey.dhuhr, plain.dhuhr).inMinutes, 5);
+      expect(apart(turkey.asr, plain.asr).inMinutes, 4);
+      expect(apart(turkey.maghrib, plain.maghrib).inMinutes, 7);
+      expect(turkey.fajr, plain.fajr);
+      expect(apart(prayerTimesFor(day, lat, lng)!.dhuhr, plain.dhuhr).inMinutes, 1, reason: 'the Muslim World League: a minute after noon');
+      final isna = prayerTimesFor(day, lat, lng, method: by('isna'))!, egypt = prayerTimesFor(day, lat, lng, method: by('egypt'))!;
+      expect(isna.fajr.isAfter(plain.fajr) && egypt.fajr.isBefore(plain.fajr), isTrue, reason: '15° later, 19.5° earlier than 18°');
+      expect(isna.isha.isBefore(plain.isha), isTrue);
+      final makkah = prayerTimesFor(day, lat, lng, method: by('makkah'))!;
+      expect(apart(makkah.isha, makkah.maghrib).inMinutes, 90);
+      final ramadan = [for (var d = 0; d < 400; d++) DateTime(2026, 1, 1 + d)].firstWhere((d) => hijriDate(d).month == 9);
+      final fasting = prayerTimesFor(ramadan, 21.4225, 39.8262, method: by('makkah'))!;
+      expect(apart(fasting.isha, fasting.maghrib).inMinutes, 120, reason: 'Umm al-Qura: Isha later in Ramadan');
+      final qatar = prayerTimesFor(ramadan, 25.29, 51.53, method: by('qatar'))!;
+      expect(apart(qatar.isha, qatar.maghrib).inMinutes, 90, reason: 'Qatar: the same all year');
+    });
+
+    test('every method, both Asr, every place, every day of 2026 (Ramadan too): in order, the Hanafi Asr later; '
+        'on the place\'s own clock, Fajr after the night\'s Isha', () {
+      final failures = <String>[];
+      for (final c in cities) {
+        for (final m in prayerMethods) {
+          PrayerTimes? last;
+          for (final day in daysOf(2026)) {
+            final at = '${c.name} ${m.id} ${Store.dayKey(day)}';
+            final t = prayerTimesFor(day, c.lat, c.lng, method: m), h = prayerTimesFor(day, c.lat, c.lng, method: m, asr: 2);
+            if (t == null || h == null) {
+              failures.add('$at: none');
+              last = null;
+              continue;
+            }
+            for (final (name, x) in [('', t), (' Hanafi', h)]) {
+              final order = [x.fajr, x.sunrise, x.dhuhr, x.asr, x.maghrib, x.isha];
+              for (var i = 1; i < order.length; i++) {
+                if (!order[i].isAfter(order[i - 1])) failures.add('$at$name: out of order at $i: ${order.map(hhmm).join(' ')}');
+              }
+            }
+            if (!h.asr.isAfter(t.asr)) failures.add('$at: the Hanafi Asr ${hhmm(h.asr)} not after ${hhmm(t.asr)}');
+            // (Half a world from the phone's clock, a clock-change day can hold no noon of the place, or two:
+            // its times are those of the day before, or a day is left out.)
+            if (isLocal(c) && last != null && !t.fajr.isAfter(last.isha)) {
+              failures.add('$at: Fajr ${t.fajr} not after the night\'s Isha ${last.isha}');
+            }
+            last = t;
+          }
+        }
+      }
+      expect(failures.take(15), isEmpty, reason: '${failures.length} wrong');
+    });
+
+    test('Asr by the Hanafi shadow is later; the mosque\'s minutes move each prayer, sunrise stays', () {
+      final standard = prayerTimesFor(day, lat, lng)!, hanafi = prayerTimesFor(day, lat, lng, asr: 2)!;
+      expect(apart(hanafi.asr, standard.asr).inMinutes, inInclusiveRange(40, 90));
+      expect(hanafi.dhuhr, standard.dhuhr);
+      final moved = prayerTimesFor(day, lat, lng, adjust: [3, -2, 1, 2, -5])!;
+      expect(
+        [
+          apart(moved.fajr, standard.fajr).inMinutes,
+          apart(moved.dhuhr, standard.dhuhr).inMinutes,
+          apart(moved.asr, standard.asr).inMinutes,
+          apart(moved.maghrib, standard.maghrib).inMinutes,
+          apart(moved.isha, standard.isha).inMinutes,
+        ],
+        [3, -2, 1, 2, -5],
+      );
+      expect(moved.sunrise, standard.sunrise);
+    });
+
+    test('the method of the area: by the time zone, North America by the place, else the Muslim World League', () {
+      String area(String? zone, [double? lat, double? lng]) => methodForArea(zone, lat, lng).id;
+      expect(area('Europe/Istanbul'), 'turkey');
+      expect(area('Asia/Riyadh'), 'makkah');
+      expect(area('Asia/Dubai'), 'dubai');
+      expect(area('Asia/Karachi'), 'karachi');
+      expect(area('Asia/Jakarta'), 'seasia');
+      expect(area('Africa/Cairo'), 'egypt');
+      expect(area('Africa/Casablanca'), 'egypt');
+      expect(area('America/New_York', 40.71, -74.0), 'isna');
+      expect(area(null, 43.65, -79.38), 'isna', reason: 'Toronto, without a time zone');
+      expect(area('America/Sao_Paulo', -23.55, -46.63), 'mwl');
+      expect(area('Europe/Berlin', 52.52, 13.4), 'mwl');
+      expect(area('Europe/Moscow'), 'mwl');
+      expect(area(null), 'mwl');
     });
   });
 

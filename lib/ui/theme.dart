@@ -25,10 +25,12 @@ ThemeData buildTheme() {
   final radius = BorderRadius.circular(16);
   return ThemeData(
     useMaterial3: true,
-    fontFamilyFallback: const ['NotoSansArabic'], // Arabic letters (Latin stays in the system font)
+    fontFamily: 'Roboto', // bundled (pubspec.yaml): the same letters on every phone, not Samsung's or others'
+    fontFamilyFallback: const ['NotoSansArabic'], // Arabic letters
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
     splashFactory: InkRipple.splashFactory, // the sparkle effect loads a shader on first tap
+    appBarTheme: const AppBarTheme(backgroundColor: night, foregroundColor: cream, surfaceTintColor: Colors.transparent),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 58),
@@ -75,6 +77,7 @@ class Glass extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.radius = 24,
     this.onTap,
+    this.edge,
   });
 
   final double progress;
@@ -82,6 +85,9 @@ class Glass extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double radius;
   final VoidCallback? onTap;
+
+  /// A coloured edge instead of the faint white one (a new light: gold).
+  final Color? edge;
 
   /// Tinted from the sky behind it rather than blurring it: no live blur, so nothing behind the card
   /// shifts or flickers while the page scrolls or the sky changes.
@@ -92,7 +98,7 @@ class Glass extends StatelessWidget {
     final base = Color.alphaBlend(Colors.white.withValues(alpha: 0.1 + 0.45 * day), skyBehind(progress)).withValues(alpha: 0.92);
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22 + 0.2 * day)),
+        border: Border.all(color: edge ?? Colors.white.withValues(alpha: 0.22 + 0.2 * day), width: edge == null ? 1 : 1.5),
         borderRadius: r,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -170,6 +176,32 @@ Widget sheetChip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
   side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
   showCheckmark: false,
 );
+
+/// A card to tap (one of the names, a verse with a name): faint on the night, a faint edge, 18 px corners.
+class TapCard extends StatelessWidget {
+  const TapCard({super.key, required this.onTap, required this.padding, required this.child});
+
+  final VoidCallback onTap;
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Padding(padding: padding, child: child),
+      ),
+    ),
+  );
+}
 
 /// A card in a sheet (Settings and what opens from it): faint on the night, 18 px corners.
 class SheetCard extends StatelessWidget {

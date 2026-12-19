@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:io';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show LocationServiceDisabledException;
 import 'package:nur/core/hijri.dart';
 import 'package:nur/core/home_habits.dart';
 import 'package:nur/core/light.dart';
+import 'package:nur/core/name_verses.dart';
+import 'package:nur/core/names.dart';
 import 'package:nur/core/moon.dart';
 import 'package:nur/core/quran_refs.dart';
 import 'package:nur/core/signs.dart';
@@ -22,21 +26,31 @@ import 'package:nur/home_screen_widget.dart';
 import 'package:nur/location.dart';
 import 'package:nur/place_gate.dart';
 import 'package:nur/places.dart';
+import 'package:nur/qibla_sensor.dart';
 import 'package:nur/main.dart';
 import 'package:nur/reminder.dart';
 import 'package:nur/steps.dart';
 import 'package:nur/store.dart';
 import 'package:nur/ui/collection.dart';
 import 'package:nur/ui/light_card.dart';
+import 'package:nur/ui/name_page.dart';
+import 'package:nur/ui/prayer_page.dart';
+import 'package:nur/ui/qibla.dart';
 import 'package:nur/ui/sky.dart';
 import 'package:nur/ui/sign_overlay.dart';
+import 'package:nur/ui/theme.dart' show Glass, gold;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_clock.dart';
 
 /// The home screen widgets, remembered instead of drawn.
 class FakeHomeScreenWidget implements HomeScreenWidget {
   final updates = <({String label, String distance, String sub, String day})>[];
-  final prayerUpdates = <({bool on, List<(String, String)> rows, DateTime? tomorrowFajr})>[];
+  final prayerUpdates = <({bool on, String params, List<(String, String)> rows, DateTime? tomorrowFajr})>[];
   bool onHome = false;
+
+  /// The colours the widgets were last drawn with.
+  WidgetAppearance? appearance;
 
   @override
   Future<void> update({
@@ -47,7 +61,10 @@ class FakeHomeScreenWidget implements HomeScreenWidget {
     required (String label, String distance, String sub) newDay,
     required bool rtl,
     required String sub,
-  }) async => updates.add((label: label, distance: distance, sub: sub, day: day));
+  }) async {
+    this.appearance = appearance;
+    updates.add((label: label, distance: distance, sub: sub, day: day));
+  }
 
   @override
   Future<void> updatePrayerTimes({
@@ -62,19 +79,38 @@ class FakeHomeScreenWidget implements HomeScreenWidget {
     required String nowCaption,
     required String offText,
     required bool on,
+    required String params,
     required List<(String, String)> rows,
     required bool rtl,
     required DateTime? tomorrowFajr,
-  }) async => prayerUpdates.add((on: on, rows: rows, tomorrowFajr: tomorrowFajr));
+  }) async => prayerUpdates.add((on: on, params: params, rows: rows, tomorrowFajr: tomorrowFajr));
 
   @override
   Future<bool> prayerWidgetOnHome() async => onHome;
 
   @override
   Future<bool> pinPrayerWidget() async => onHome = true;
+
+  final prayerTaps = StreamController<void>.broadcast();
+  @override
+  Stream<void> get prayerWidgetTapped => prayerTaps.stream;
 }
 
 /// A phone at [place] (null: no fix), with location allowed or not.
+/// A compass to turn by hand, with no declination.
+class _Compass implements QiblaSensor {
+  final readings = StreamController<double?>.broadcast();
+  @override
+  Stream<double?> get heading => readings.stream;
+  @override
+  Future<double> declinationAt(double lat, double lng) async => 0;
+  final fields = StreamController<({int accuracy, double microtesla, double? dip})>.broadcast();
+  @override
+  Stream<({int accuracy, double microtesla, double? dip})> get field => fields.stream;
+  @override
+  Future<({double microtesla, double dip})?> fieldAt(double lat, double lng) async => (microtesla: 49.0, dip: 65.0);
+}
+
 class FakeLocation implements LocationSource {
   FakeLocation({this.place = (50.86456, 6.15472), this.permitted = true, this.last});
   (double, double)? place;
@@ -89,6 +125,9 @@ class FakeLocation implements LocationSource {
   Future<(double, double)?> current() async => permitted ? place : null;
   @override
   Future<({double accuracyM, DateTime at, double lat, double lng})?> lastKnown() async => permitted ? last : null;
+  String? zone;
+  @override
+  Future<String?> timeZone() async => zone;
 }
 
 /// The place check, answering with [fix] (null: no fix). [known]: the phone's last known position
@@ -123,6 +162,16 @@ class FakeGate extends LocationGate {
   int reads = 0;
   bool precise = true;
 
+  /// [fix] is measured anew at each read (true), or is only what the phone still has (false): then, as
+  /// on the phone, it is no fix when the check asks for one newer than it.
+  bool measures = true;
+
+  /// The last read's [read] newerThan: null when any fresh fix would do.
+  DateTime? askedNewerThan;
+
+  /// The phone never answers (a read that never ends).
+  bool hangs = false;
+
   @override
   Future<bool> precisionAvailable() async => precise;
 
@@ -130,14 +179,17 @@ class FakeGate extends LocationGate {
   Future<LocationFix?> peek() async => precise ? known : null;
 
   @override
-  Future<LocationFix?> read({bool Function(LocationFix fix)? settles}) async {
+  Future<LocationFix?> read({bool Function(LocationFix fix)? settles, DateTime? newerThan}) async {
     reads++;
+    askedNewerThan = newerThan;
+    if (hangs) return Completer<LocationFix?>().future;
     before = precise ? known : null;
     for (var i = 0; i < 20; i++) {
       await Future<void>.value(); // a fix takes a moment, as on the phone
     }
     if (fix != null) known = fix;
-    return fix;
+    final f = fix;
+    return !measures && f != null && newerThan != null && !f.at.isAfter(newerThan) ? null : f;
   }
 }
 
@@ -308,12 +360,8 @@ void main() {
   setUpAll(loadTestContent);
   setUpAll(() => Store.justAddedShownFor = Duration.zero); // no count-up timers left behind
   // The steps' logic depends on where midnight is: the tests run at 15:00 on today's date (the clock
-  // still moves), whatever the hour and time zone they are started in.
-  setUpAll(() {
-    final real = DateTime.now();
-    final offset = DateTime(real.year, real.month, real.day, 15).difference(real);
-    Clock.debugNow = () => DateTime.now().add(offset);
-  });
+  // still moves), whatever the hour and time zone they are started in (test_clock.dart).
+  setUpAll(() => Clock.debugNow = testClock());
   tearDownAll(() => Clock.debugNow = DateTime.now);
 
   group('widgets and location', () {
@@ -355,6 +403,32 @@ void main() {
       expect(daylightFloor(20), 1);
       final noon = sunElevationAt(DateTime.utc(2027, 3, 15, 11), lat, lng);
       expect(0.64 - sunHeight(noon) * 0.36, closeTo(0.425, 0.005));
+    });
+
+    test('without a place the sky still has a day: the sun up from about 6 to 18 by the time zone, 50° at '
+        'noon, below the hills at night; the moon rising and setting too', () {
+      // On this phone's clock, whatever its zone; summer time left out.
+      double sun(DateTime t) => placelessAltitude(sunElevationAt(t, 0, zoneMeridian(t)));
+      for (final month in [1, 4, 7, 10]) {
+        final summerTime = DateTime(2027, month, 15).timeZoneOffset.inMinutes - zoneMeridian(DateTime(2027)) * 4;
+        DateTime at(int hour) => DateTime(2027, month, 15, hour).add(Duration(minutes: summerTime.round()));
+        for (final hour in [22, 23, 0, 1, 2, 3, 4]) {
+          expect(sunHeight(sun(at(hour))), 0, reason: '$month: no sun at $hour');
+          expect(daylightFloor(sun(at(hour))), lessThan(0.05), reason: '$month: night at $hour');
+        }
+        expect(sun(at(12)), inInclusiveRange(44, 51), reason: '$month: not overhead at noon');
+        expect(sun(at(5)), lessThan(0), reason: '$month: before sunrise');
+        expect(sun(at(7)), greaterThan(0), reason: '$month: after sunrise');
+        expect(sun(at(17)), greaterThan(0), reason: '$month: before sunset');
+        expect(sun(at(19)), lessThan(0), reason: '$month: after sunset');
+      }
+      // The moon: high for some hours of the day, below for others, never higher than the sun gets.
+      final hours = [
+        for (var h = 0; h < 24; h++)
+          placelessAltitude(moonView(DateTime(2026, 12, 23, h), 0, zoneMeridian(DateTime(2026, 12, 23))).altitude),
+      ];
+      expect(hours.reduce(max), inInclusiveRange(35, 51));
+      expect(hours.reduce(min), lessThan(-35));
     });
 
     test('the hours of the day: the last third of the night is night, until Fajr', () {
@@ -455,6 +529,33 @@ void main() {
       expect(p.tomorrowFajr, isNotNull);
     });
 
+    test('prayer times as chosen: the method of the area, another, Asr by either shadow, minutes for the mosque; '
+        'kept, and the widget and the alarms told the same', () async {
+      final widgets = FakeHomeScreenWidget();
+      final s = await store(widgets: widgets, location: FakeLocation()..zone = 'Europe/Istanbul');
+      await s.setShowPrayerTimes(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(s.prayerMethodId, isNull);
+      expect(s.prayerMethod.id, 'turkey', reason: "the area's, by the phone's time zone");
+      expect(widgets.prayerUpdates.last.params, '18.0,17.0,0,0,0,-7,5,4,7,0,1,0,0,0,0,0');
+      final first = s.todaySunTimes!;
+      s.setAsrShadow(2);
+      expect(s.todaySunTimes!.asr.isAfter(first.asr), isTrue);
+      s.setPrayerAdjust(0, 3);
+      expect(s.todaySunTimes!.fajr, first.fajr.add(const Duration(minutes: 3)));
+      s.setPrayerMethod('karachi');
+      expect(widgets.prayerUpdates.last.params, '18.0,18.0,0,0,0,0,1,0,0,0,2,3,0,0,0,0');
+      expect(widgets.prayerUpdates.last.rows.first.$2, hhmm(s.todaySunTimes!.fajr), reason: 'the widget shows them too');
+      final saved = (await SharedPreferences.getInstance()).getString('nur.v1')!;
+      final again = await store(widgets: widgets, saved: {'nur.v1': saved});
+      expect(again.prayerMethodId, 'karachi');
+      expect(again.asrShadow, 2);
+      expect(again.prayerAdjust, [3, 0, 0, 0, 0]);
+      s.resetPrayerAdjust();
+      s.setPrayerMethod(null);
+      expect(s.prayerMethod.id, 'turkey');
+    });
+
     test('the kept place follows only past 10 km (plus the fix accuracy), with a fresh, newer fix', () async {
       final loc = FakeLocation();
       final s = await store(location: loc);
@@ -473,6 +574,30 @@ void main() {
       expect((s.lat, s.lng), kept);
       await seen(50.86456 + 0.2, 6.15472); // 22 km, fresh
       expect(s.lat, closeTo(51.06456, 1e-9));
+    });
+
+    test('location allowed, prayer times off: the place the phone knows gives the real sky, no new fix', () async {
+      final loc = FakeLocation(place: (0, 0)); // a new fix would say (0, 0)
+      final s = await store(location: loc);
+      Future<void> seen(({double accuracyM, DateTime at, double lat, double lng})? last) async {
+        loc.last = last;
+        await s.followLocation();
+      }
+
+      final now = Clock.now();
+      await seen(null);
+      expect(s.lat, isNull, reason: 'the phone knows no place: no new fix asked for');
+      await seen((accuracyM: 50, at: now.subtract(const Duration(days: 2)), lat: 52.52, lng: 13.40));
+      expect(s.lat, isNull, reason: 'two days old');
+      await seen((accuracyM: 8000, at: now, lat: 52.52, lng: 13.40));
+      expect(s.lat, isNull, reason: 'too vague');
+      loc.permitted = false;
+      await seen((accuracyM: 50, at: now, lat: 52.52, lng: 13.40));
+      expect(s.lat, isNull, reason: 'not allowed');
+      loc.permitted = true;
+      await seen((accuracyM: 50, at: now.subtract(const Duration(hours: 3)), lat: 52.52, lng: 13.40));
+      expect((s.lat, s.lng), (52.52, 13.40));
+      expect(s.showPrayerTimes, isFalse, reason: 'the sky only: prayer times stay off');
     });
 
     test('the Qibla from Aachen: 126° and 4386 km, as on the phone', () {
@@ -660,6 +785,20 @@ void main() {
         expect(gate.before, gate.known);
       });
 
+      test('asked for one newer than the last: the same fix handed back again is no fix, a newer one is', () async {
+        final used = fixAt(69, acc: 33); // the last check's, HOME
+        gate.known = used; // the phone hands it back as its last known for a while
+        final read = gate.read(settles: settles, newerThan: used.at);
+        await pumpEventQueue();
+        expect(gate.listens, 1, reason: 'not the last known: GPS');
+        phone.add(used);
+        await pumpEventQueue();
+        expect(gate.listening, isTrue, reason: 'the same fix again settles nothing');
+        final later = LocationFix(used.lat + 84 / 111195, used.lng, 20, used.at.add(const Duration(seconds: 30)));
+        phone.add(later); // 153 m out: OUT
+        expect(await read, later);
+      });
+
       test('location off meanwhile: ends at once with what it has', () async {
         final read = gate.read(settles: settles);
         await pumpEventQueue();
@@ -836,7 +975,7 @@ void main() {
     });
 
     group('"At home now? Pin it": asked once', () {
-      final now = Clock.now();
+      late final now = Clock.now(); // read in a test, after the tests' clock is set
       String daysAgo(int d) => Store.dayKey(DateTime(now.year, now.month, now.day - d));
       Future<Store> installed(int daysAgo_, {Map<String, Object?> more = const {}}) => store(
         saved: {
@@ -1129,6 +1268,93 @@ void main() {
       ]);
       expect(s.pendingBatches, isEmpty);
       expect(s.outdoorStepsPerDay[Store.dayKey(now)], 208);
+    });
+
+    test('leaving home: steps since the last fix wait for a newer one, not the same fix handed back (credit log 13.12, 15:25)', () async {
+      final (s, _, gate) = await outdoorStore();
+      final leaving = fixAt(69, acc: 33); // 15:25:15: CHECK → HOME, 69 m from Home (r 100)
+      gate.fix = leaving;
+      await s.refreshPlaceState();
+      expect(s.placeState, AtPlace.home);
+      await s.refreshPlaceState();
+      expect(gate.askedNewerThan, isNull, reason: 'no steps since: the last fix still serves (no GPS for it)');
+
+      // 28 s on, walking: steps since that fix, held after the HOME check. The phone still has only it.
+      final shift = Clock.now().difference(DateTime.now()); // the tests' clock
+      Clock.debugNow = () => DateTime.now().add(shift + const Duration(seconds: 28));
+      addTearDown(() => Clock.debugNow = () => DateTime.now().add(shift));
+      final day = Store.dayKey(Clock.now());
+      s.pendingBatches = [
+        PendingBatch(day: day, start: leaving.at.add(const Duration(seconds: 4)), end: Clock.now(), steps: 44, afterHome: true),
+      ];
+      gate.measures = false;
+      await CreditLog.clear();
+      await s.refreshPlaceState();
+      expect(gate.askedNewerThan, leaving.at, reason: 'steps since the last fix: only a newer one tells where they were');
+      expect(s.pendingBatches.single.steps, 44, reason: 'not dropped by a fix from before them');
+      expect((await CreditLog.read()).map((l) => l.substring(16)), ['CHECK → no usable fix']);
+
+      // 15:26:37: a fix of now, 153 m out.
+      gate
+        ..measures = true
+        ..fix = fixAt(153, acc: 20);
+      await s.refreshPlaceState();
+      expect(s.placeState, AtPlace.out);
+      expect(s.pendingBatches, isEmpty);
+      expect(s.outdoorStepsPerDay[day], 44, reason: 'the walk out counted');
+    });
+
+    test('no fix: tries again while steps wait, even long after the first failed check (credit log 13.12, 16:16–16:46)', () async {
+      final noFixRetry = Store.noFixRetryDelay;
+      Store.noFixRetryDelay = const Duration(milliseconds: 1);
+      addTearDown(() => Store.noFixRetryDelay = noFixRetry);
+      final (s, steps, gate) = await outdoorStore();
+      gate.fix = fixAt(968, acc: 12);
+      await s.refreshPlaceState(); // OUT
+      await s.checkAccess(); // the step counter allowed, as since Nūr opened
+      s.startLive(); // Nūr in front
+      addTearDown(s.stopLive);
+      gate.fix = null; // indoors: no fix
+      await s.refreshPlaceState(); // 16:16: no fix, no steps waiting: no tries
+      expect(gate.reads, 2);
+
+      // 15 minutes later, steps wait for a check.
+      final shift = Clock.now().difference(DateTime.now()); // the tests' clock
+      Clock.debugNow = () => DateTime.now().add(shift + const Duration(minutes: 15));
+      addTearDown(() => Clock.debugNow = () => DateTime.now().add(shift));
+      final now = Clock.now();
+      s
+        ..lastPlaceCheckAt = now.subtract(const Duration(minutes: 60))
+        ..seenAt = now.subtract(const Duration(minutes: 11));
+      steps.todaySteps = 258;
+      await s.refresh();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(gate.reads, greaterThan(4), reason: 'it keeps trying');
+      expect(s.pendingStepsToday, 258);
+
+      // Out of the gym: the next try finds you, without a refresh.
+      gate.fix = fixAt(1090, acc: 10);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(s.pendingStepsToday, 0);
+      expect(s.outdoorStepsPerDay[Store.dayKey(now)], 258);
+      final reads = gate.reads;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(gate.reads, reads, reason: 'found: no more tries');
+    });
+
+    test('a check the phone never answers gives up: it can\'t hold up every later check (credit log 13.12, 16:36–16:46)', () async {
+      final limit = Store.placeCheckLimit;
+      Store.placeCheckLimit = const Duration(milliseconds: 20);
+      addTearDown(() => Store.placeCheckLimit = limit);
+      final (s, _, gate) = await outdoorStore();
+      gate.hangs = true;
+      await s.refreshPlaceState(); // ends after the limit, as no fix
+      expect(s.checkingPlace, isFalse);
+      gate
+        ..hangs = false
+        ..fix = fixAt(1090, acc: 10);
+      await s.refreshPlaceState();
+      expect(s.placeState, AtPlace.out, reason: 'the next check runs, and finds you');
     });
 
     test('a check that repeats the verdict and settles nothing stays out of the log', () async {
@@ -1472,6 +1698,273 @@ void main() {
   });
 
   group('the light', () {
+    test('a light found for the first time is new until opened; found again, never; for today only', () async {
+      final s = await store();
+      final first = s.setTodaySteps(1000);
+      final more = s.setTodaySteps(5000);
+      expect([...first, ...more].every(s.isNew), isTrue, reason: 'walked on without opening Nūr: all new');
+      s.opened(more.last);
+      expect(s.isNew(more.last), isFalse);
+      expect(s.isNew(first.first), isTrue, reason: 'only the one opened');
+      final again = await Store.load(steps: FakeSteps(), homeWidget: FakeHomeScreenWidget(), location: FakeLocation());
+      expect(again.isNew(first.first), isTrue, reason: 'Nūr closed and opened again');
+      expect(again.isNew(more.last), isFalse);
+      final shift = Clock.now().difference(DateTime.now());
+      Clock.debugNow = () => DateTime.now().add(shift + const Duration(days: 1));
+      addTearDown(() => Clock.debugNow = () => DateTime.now().add(shift));
+      expect(again.isNew(first.first), isFalse, reason: 'a new day');
+      again.debugFindAll(); // every light found before today
+      final foundAgain = again.setTodaySteps(5000);
+      expect(foundAgain, isNotEmpty);
+      expect(foundAgain.every(again.foundBefore), isTrue);
+      expect(foundAgain.any(again.isNew), isFalse, reason: 'found again: never new');
+    });
+
+    test('the 99 names of Allah: as in Jami\' at-Tirmidhi 3507, Allah first, each once', () {
+      expect(names99, hasLength(99));
+      expect({for (final n in names99) n.arabic}, hasLength(99));
+      expect({for (final n in names99) n.latin}, hasLength(99));
+      final latin = [for (final n in names99) n.latin];
+      expect(latin.take(3), ['Allāh', 'Ar-Raḥmān', 'Ar-Raḥīm']);
+      expect(latin.indexOf('Al-Wāḥid'), 66);
+      expect(latin.indexOf('Aṣ-Ṣamad'), 67, reason: 'this narration has no al-Ahad between them');
+      expect(latin.indexOf('Mālikul-Mulk'), 83);
+      expect(latin.last, 'Aṣ-Ṣabūr');
+      expect(
+        names99.last.arabic.replaceAll(RegExp('[\u064B-\u0652]'), ''),
+        'الصبور',
+        reason: 'its letters (the marks are stored in any order)',
+      );
+      expect(namesSource.toString(), 'https://sunnah.com/tirmidhi:3507');
+    });
+
+    test('the names of Allah in the Quran: every verse where He is called by the name, the name marked; for the names '
+        'the Quran has only in another form, the verses with a word of their root; three, none', () {
+      final verses = NameVerses.fromJson(jsonDecode(File('assets/content/names.json').readAsStringSync()) as Map<String, dynamic>);
+      int at(String latin) => names99.indexWhere((n) => n.latin == latin);
+      String marked(int name, String key) {
+        final v = verses.of(name).firstWhere((v) => v.key == key);
+        return [for (final i in v.name) v.words[i]].join(' ').replaceAll(RegExp('[ً-ٰٟۖ-ۭ]'), '');
+      }
+
+      expect([for (var i = 0; i < 99; i++) verses.of(i).length].where((n) => n > 0), hasLength(96));
+      expect([
+        for (var i = 0; i < 99; i++)
+          if (verses.byMeaning(i)) i,
+      ], hasLength(25));
+      expect(verses.of(at('Ar-Raḥmān')), hasLength(56), reason: 'al-Rahman 57 times, twice in 25:60');
+      expect([for (final v in verses.of(0)) v.key], containsAll(['20:14', '59:22', '112:1']));
+      expect(marked(0, '20:14'), 'ٱلله', reason: '"I am Allah"');
+      expect([for (final v in verses.of(at('Aṣ-Ṣamad'))) v.key], ['112:2']);
+      expect([for (final v in verses.of(at('Al-Awwal'))) v.key], ['57:3'], reason: 'not "the first" of anything else');
+      expect([for (final v in verses.of(at('Al-Ākhir'))) v.key], ['57:3'], reason: 'not "the Last Day"');
+      for (final (name, notThere) in [('Ar-Raʾūf', '9:128'), ('Al-ʿAẓīm', '9:129'), ('Al-Ḥakīm', '36:2'), ('Al-Malik', '12:43')]) {
+        expect([for (final v in verses.of(at(name))) v.key], isNot(contains(notThere)), reason: '$name in $notThere is not Allah');
+      }
+      expect(marked(at('Ash-Shahīd'), '5:117'), 'شهيد', reason: '"You are Witness", not Jesus\'s "I was a witness"');
+      expect(verses.of(at('Al-Ḥaqq')).firstWhere((v) => v.key == '24:25').name, hasLength(1), reason: '"their due" is not the name');
+      for (final latin in ['Al-Khāfiḍ', 'Al-Māniʿ', 'Aṣ-Ṣabūr']) {
+        expect(verses.of(at(latin)), isEmpty, reason: '$latin: not said of Allah in the Quran in any word of its root');
+      }
+      expect(verses.byMeaning(at('Al-Ḥakīm')), isFalse);
+
+      // Authentic hadith: the name itself for four, a word of its root for three of those with no verse.
+      String hadith(String latin) {
+        final [h] = verses.hadith(at(latin));
+        return [for (final i in h.name) h.words[i]].join(' ').replaceAll(RegExp('[ً-ٰٟ،]'), '');
+      }
+
+      expect(
+        {
+          for (var i = 0; i < 99; i++)
+            if (verses.hadith(i).isNotEmpty) names99[i].latin,
+        },
+        {
+          'Al-Qābiḍ', 'Al-Bāsiṭ', 'Al-Khāfiḍ', 'Al-Muqaddim', 'Al-Muʾakhkhir', 'Al-Māniʿ', 'Aṣ-Ṣabūr', //
+        },
+      );
+      expect(hadith('Al-Qābiḍ'), 'القابض');
+      expect(hadith('Al-Bāsiṭ'), 'الباسط');
+      expect(hadith('Al-Muqaddim'), 'المقدم');
+      expect(hadith('Al-Muʾakhkhir'), 'المؤخر');
+      expect(hadith('Aṣ-Ṣabūr'), 'أصبر', reason: '"None is more patient than Allah"');
+      expect(hadith('Al-Māniʿ'), 'منعت', reason: '"nobody can give what You held back"');
+      expect(hadith('Al-Khāfiḍ'), 'يخفض');
+      expect(
+        [
+          for (var i = 0; i < 99; i++)
+            if (verses.hadithByMeaning(i)) names99[i].latin,
+        ],
+        ['Al-Khāfiḍ', 'Al-Māniʿ', 'Aṣ-Ṣabūr'],
+      );
+      expect(verses.hadith(at('Al-Mājid')), isEmpty, reason: '"I am Generous, Majid" is in at-Tirmidhi 2495, graded weak');
+      expect(verses.hadithReference(verses.hadith(at('Aṣ-Ṣabūr')).single.id, 'en'), 'Sahih al-Bukhari 6099');
+      expect(verses.hadithReference(verses.hadith(at('Aṣ-Ṣabūr')).single.id, 'ar'), 'صحيح البخاري ٦٠٩٩');
+      expect(verses.hadithReference(verses.hadith(at('Al-Khāfiḍ')).single.id, 'en'), 'Sahih Muslim 179');
+      expect(verses.hadithReference(verses.hadith(at('Al-Muqaddim')).single.id, 'en'), 'Sahih al-Bukhari 6398');
+      expect(verses.hadithReference(verses.hadith(at('Al-Qābiḍ')).single.id, 'en'), 'Sunan Abi Dawud 3451 · Sahih (al-Albani)');
+      expect(verses.hadithReference(verses.hadith(at('Al-Qābiḍ')).single.id, 'ar'), 'سنن أبي داود ٣٤٥١ · صححه الألباني');
+
+      // Each opens in the lights' sheet, with a link to the very verse or hadith.
+      final verse = verses.light(verses.of(at('Al-Qābiḍ')).first);
+      expect((verse.isQuran, verse.surah, verse.ayah, verse.sourceIn('ar')), (true, 2, 245, 'البقرة ٢٤٥'));
+      expect(verse.sourceUrl, Uri.parse('https://quran.com/2/245'));
+      // In German Bubenheim & Elyas, in Russian Rwwad, as the lights; each a link to it on QuranEnc.
+      expect(verse.textIn('de'), startsWith('Wer ist es denn, der Allah ein schönes Darlehen gibt?'));
+      expect(verse.textIn('ru'), startsWith('Кто же тот, кто одолжит Аллаху благой заём'));
+      expect(verse.translationSourceUrl('ru'), Uri.parse('https://quranenc.com/en/browse/russian_rwwad/2/245'));
+      Light hadithOf(String latin) => verses.hadithLight(verses.hadith(at(latin)).single);
+      expect(hadithOf('Al-Qābiḍ').sourceUrl, Uri.parse('https://sunnah.com/abudawud:3451'));
+      expect(hadithOf('Aṣ-Ṣabūr').sourceUrl, Uri.parse('https://sunnah.com/bukhari:6099'));
+      expect(hadithOf('Al-Khāfiḍ').sourceUrl, Uri.parse('https://sunnah.com/muslim:179'));
+      expect(hadithOf('Aṣ-Ṣabūr').isQuran, isFalse);
+      // The hadith in German and Russian: HadeethEnc's, each a link to it there. German only where it
+      // has one (the others in English); al-Bukhari 6398 in English too, sunnah.com giving its
+      // supplication only in Latin letters.
+      expect(hadithOf('Aṣ-Ṣabūr').translationSourceUrl('ru'), Uri.parse('https://hadeethenc.com/ru/browse/hadith/8299'));
+      expect(hadithOf('Al-Muqaddim').translationSourceUrl('de'), Uri.parse('https://hadeethenc.com/de/browse/hadith/5483'));
+      expect(hadithOf('Al-Muqaddim').translationSourceUrl('en'), Uri.parse('https://hadeethenc.com/en/browse/hadith/5483'));
+      expect(hadithOf('Al-Muqaddim').textIn('en'), contains('You are the Advancer and You are the Delayer'));
+      expect(hadithOf('Al-Muqaddim').textIn('de'), contains('Du bist derjenige, Der vorausschickt und Der Zurückhält'));
+      expect(hadithOf('Al-Muqaddim').textIn('ru'), contains('Ты - Выдвигающий вперёд, и Ты - Отодвигающий'));
+      expect(hadithOf('Aṣ-Ṣabūr').translationSourceUrl('en'), isNull, reason: 'its English is sunnah.com\'s');
+      expect(hadithOf('Aṣ-Ṣabūr').textIn('de'), hadithOf('Aṣ-Ṣabūr').en, reason: 'HadeethEnc has no German of it');
+      expect(
+        {
+          for (var i = 0; i < 99; i++)
+            for (final h in verses.hadith(i))
+              if (h.german != null) h.id,
+        },
+        {'bukhari 6398', 'bukhari 844'},
+      );
+      final cyrillic = RegExp('[а-яА-ЯёЁ]');
+      for (var i = 0; i < 99; i++) {
+        for (final h in verses.hadith(i)) {
+          expect(h.words.first, anyOf('عَنْ', 'عَنِ'), reason: 'from the companion (or the Prophet ﷺ), the chain before left out');
+          expect(h.words.join(' '), isNot(contains('"')));
+          expect(h.english, isNot(contains('Allahumma')), reason: 'a translation, not the Arabic in Latin letters');
+          expect(cyrillic.hasMatch(h.russian ?? ''), isTrue, reason: '${h.id}: no Russian');
+          expect(
+            h.russian,
+            isNot(anyOf(contains('Бухари]'), contains('Ля иляха'))),
+            reason: 'its own note of the source and the Arabic in Cyrillic left out',
+          );
+        }
+      }
+      expect(verses.byMeaning(at('Al-Qābiḍ')), isTrue);
+      expect(marked(at('Al-Qābiḍ'), '2:245'), 'يقبض', reason: '"And it is Allah who withholds and extends"');
+      expect(marked(at('Al-Bāsiṭ'), '2:245'), 'ويبصط');
+      expect(marked(at('Al-Muʿizz'), '3:26'), 'وتعز');
+      expect(marked(at('Al-Mudhil'), '3:26'), 'وتذل');
+      expect(marked(at('Al-Bāqi'), '55:27'), 'ويبقى');
+      expect(marked(at('Al-Mumīt'), '2:258'), 'ويميت', reason: "Abraham's Lord, not the king's \"I give life and cause death\"");
+      expect([for (final v in verses.of(at('Al-Wārith'))) v.key], containsAll(['15:23', '21:89']));
+      expect([for (final v in verses.of(at('Al-Mudhil'))) v.key], isNot(contains('36:72')), reason: '"We tamed them": another sense');
+      for (var i = 0; i < 99; i++) {
+        final keys = [for (final v in verses.of(i)) v.key];
+        int order(String k) => int.parse(k.split(':')[0]) * 1000 + int.parse(k.split(':')[1]);
+        expect(keys, [...keys]..sort((a, b) => order(a) - order(b)), reason: '${names99[i].latin}: in the order of the mushaf');
+        for (final v in verses.of(i)) {
+          expect(v.name, isNotEmpty);
+          expect(v.name.every((w) => w < v.words.length && v.words[w].isNotEmpty), isTrue, reason: '${names99[i].latin} ${v.key}');
+          expect(v.english, isNot(contains('<')), reason: 'no markup or footnote marks');
+          expect('${v.german} ${v.russian}', isNot(matches(RegExp(r'\[\d+\]'))), reason: '${v.key}: no footnote marks');
+          expect(cyrillic.hasMatch(v.russian), isTrue, reason: '${v.key}: no Russian');
+        }
+      }
+
+      // Each name's meaning in German and Russian, and the name in Cyrillic, each in its own letters.
+      final latinLetters = RegExp('[A-Za-zĀ-ž]'), cyrillicLetters = RegExp('[А-яЁё]');
+      for (final n in names99) {
+        expect(n.german, isNot(contains(cyrillicLetters)), reason: n.latin);
+        expect(n.russian, isNot(contains(latinLetters)), reason: n.latin);
+        expect(n.cyrillic, isNot(contains(latinLetters)), reason: n.latin);
+        expect([n.german, n.russian, n.cyrillic], everyElement(isNotEmpty), reason: n.latin);
+      }
+      expect(names99[1].meaningIn('de'), 'Der Allerbarmer (gegenüber der ganzen Schöpfung)');
+      expect(names99[1].meaningIn('ru'), 'Всемилостивый (ко всем творениям)');
+      expect(names99[1].meaningIn('en'), 'The Most Merciful (to the creation)');
+      expect(
+        [
+          for (final l in ['en', 'de', 'ru']) names99[1].latinIn(l),
+        ],
+        ['Ar-Raḥmān', 'Ar-Raḥmān', 'Ар-Рахман'],
+      );
+
+      // About the 99 names: 42:11 quoted word for word in each language's published translation.
+      final shura = verses.of(at('As-Samīʿ')).firstWhere((v) => v.key == '42:11');
+      for (final (lang, quote, text) in [
+        ('en', 'There is nothing like unto Him', shura.english),
+        ('de', 'Nichts ist Ihm gleich', shura.german),
+        ('ru', 'Нет ничего подобного Ему', shura.russian),
+        ('ar', 'لَيْسَ كَمِثْلِهِۦ شَىْءٌ', shura.words.join(' ')),
+      ]) {
+        final about = (jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync()) as Map)['namesAboutMore'] as String;
+        expect(about, contains(quote), reason: lang);
+        expect(text, contains(quote), reason: '$lang: as published');
+      }
+
+      // The name marked in the translations too, in each of them, within the text and in order.
+      String inTranslation(List<int> at, String text) =>
+          [for (var j = 0; j < at.length; j += 2) text.substring(at[j], at[j + 1])].join(' … ');
+      for (var i = 0; i < 99; i++) {
+        for (final v in verses.of(i)) {
+          for (final (lang, text) in [('en', v.english), ('de', v.german), ('ru', v.russian)]) {
+            final at = v.marks[lang]!;
+            expect(at, isNotEmpty, reason: '${names99[i].latin} ${v.key} $lang');
+            expect([...at]..sort(), at);
+            expect(at.last, lessThanOrEqualTo(text.length));
+          }
+        }
+        for (final h in verses.hadith(i)) {
+          expect(h.marks.keys.toSet(), {'en', if (h.german != null) 'de', if (h.russian != null) 'ru'}, reason: h.id);
+        }
+      }
+      NameVerse of(String latin, String key) => verses.of(at(latin)).firstWhere((v) => v.key == key);
+      expect(inTranslation(of('Ar-Raḥmān', '1:1').marks['en']!, of('Ar-Raḥmān', '1:1').english), 'Entirely Merciful');
+      expect(inTranslation(of('Ar-Raḥīm', '1:1').marks['en']!, of('Ar-Raḥīm', '1:1').english), 'Especially Merciful');
+      expect(inTranslation(of('Ar-Raḥmān', '1:1').marks['de']!, of('Ar-Raḥmān', '1:1').german), 'Allerbarmers');
+      expect(inTranslation(of('Al-Muʾmin', '59:23').marks['ru']!, of('Al-Muʾmin', '59:23').russian), 'Дарующий безопасность');
+      expect(inTranslation(of('Al-Mubdiʾ', '10:34').marks['en']!, of('Al-Mubdiʾ', '10:34').english), 'begins');
+      expect(
+        of('Al-Mubdiʾ', '10:34').marks['en']!.first,
+        greaterThan(of('Al-Mubdiʾ', '10:34').english.indexOf('Allāh begins')),
+        reason: '"Allah begins creation", not the partners\' "who begins"',
+      );
+      expect(inTranslation(of('Ash-Shahīd', '5:117').marks['de']!, of('Ash-Shahīd', '5:117').german), 'Zeuge');
+      expect(
+        of('Ash-Shahīd', '5:117').marks['de']!.first,
+        greaterThan(of('Ash-Shahīd', '5:117').german.indexOf('Du bist')),
+        reason: '"You are Witness", not Jesus\'s "I was a witness"',
+      );
+      expect(inTranslation(of('Al-ʿAlīm', '2:231').marks['de']!, of('Al-ʿAlīm', '2:231').german), 'Bescheid … weiß');
+      final sabur = verses.hadith(at('Aṣ-Ṣabūr')).single;
+      expect(inTranslation(sabur.marks['en']!, sabur.english), 'more patient');
+      expect(verses.reference('2:255', 'en'), 'Al-Baqarah 2:255');
+      expect(verses.reference('2:255', 'ar'), 'البقرة ٢٥٥');
+      expect(names99[at('Al-Ḥakīm')].meaning, 'the Wise');
+      expect(names99[1].meaning, 'the Most Merciful (to the creation)');
+    });
+
+    test('the long path: verses about walking and travelling the earth, none about reward (the fatwa: a verse '
+        'only beside what it speaks of)', () {
+      expect(
+        [for (final (km, l) in longPath) '$km ${l.source}'],
+        [
+          "5 Al-'Ankabut 29:20",
+          '25 Luqman 31:19',
+          '50 Al-Anbya 21:31',
+          '100 Nuh 71:19–20',
+          '250 An-Nahl 16:15',
+          '500 Al-Ghashiyah 88:17–20',
+          '1000 Al-Isra 17:37',
+        ],
+      );
+      final daily = {for (final l in pool) l.id};
+      expect(daily, containsAll(['q16_96', 'q16_97', 'q29_69']), reason: 'read along the daily walk instead');
+      expect(allLights.map((l) => l.id).toSet().length, allLights.length, reason: 'each light in one place only');
+    });
+
     test('every light has a text and a reference; ids are unique', () {
       final ids = <String>{};
       for (final l in [...allLights, dawn, ...dawnPool, ...why]) {
@@ -1616,9 +2109,19 @@ void main() {
       'widgetPanel',
       'placeName',
       'placeRadius',
+      'prayerMethodDubai',
+      'prayerMethodKuwait',
+      'asrHanafi',
+      'prayerSettingsSummary',
+      // A hadith with no published German shows the English; and where it is, as in English.
+      'sunnahAfterFajrHadith',
+      'sunnahAfterFajrSource',
+      'sunnahDuhaSource',
     };
-    // Names that stay in Latin letters inside Arabic and Russian text.
-    final names = RegExp(r'Nūr|Health Connect|Android|Play Store|Oppo|Xiaomi|Huawei|Honor|[a-z]+\.com|Saheeh International|\{\w+\}|%s');
+    // Names that stay in Latin letters inside Arabic and Russian text, and the words of a plural ("{count, plural, one{…}").
+    final names = RegExp(
+      r'Nūr|Health Connect|Android|Play Store|Oppo|Xiaomi|Huawei|Honor|[a-z]+\.com|Saheeh International|\{\w+\}|%s|\w+, plural,|(zero|one|two|few|many|other)(?=\{)',
+    );
     for (final (lang, letters) in [('ar', RegExp('[\u0600-\u06FF]')), ('de', null), ('ru', RegExp('[а-яА-ЯёЁ]'))]) {
       test('$lang: every text of the app is there, with the same blanks, and translated', () {
         final t = jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync()) as Map<String, dynamic>;
@@ -1650,6 +2153,28 @@ void main() {
         expect(cyrillic.hasMatch(s.translationIn('ru')), isTrue, reason: '${s.surah}:${s.ayah}: no Russian');
       }
     });
+
+    test('only authentic hadith: from al-Bukhari or Muslim, or graded sahih with its grade shown', () {
+      for (final l in [...allLights, dawn, ...dawnPool, ...why].where((l) => !l.isQuran)) {
+        expect(l.source, matches(RegExp(r'^Sahih (al-Bukhari|Muslim) \d+$')), reason: l.id);
+      }
+      final names = jsonDecode(File('assets/content/names.json').readAsStringSync()) as Map<String, dynamic>;
+      for (final MapEntry(:key, :value) in (names['hadiths'] as Map<String, dynamic>).entries) {
+        final grade = ((value as Map)['grade'] as List?)?.first as String?;
+        expect(key.startsWith('bukhari ') || key.startsWith('muslim ') || (grade?.startsWith('Sahih') ?? false), isTrue, reason: key);
+      }
+      // A book the app's texts cite: al-Bukhari or Muslim; at-Tirmidhi only for his list of the 99 names (3507), which
+      // the names' page says is not the Prophet's ﷺ words. Never again at-Tirmidhi 586 (Ishrāq "as a Hajj and ʿUmrah"):
+      // its narrator Abu Ẓilāl is weak.
+      final cited = RegExp(
+        r"(Sahih al-Bukhari|Sahih Muslim|Jāmiʿ at-Tirmidhī|Jami' at-Tirmidhi|Sunan [\w' -]+?|Musnad \w+|Ibn Majah) (\d+)",
+      );
+      for (final MapEntry(:key, :value) in en.entries.where((e) => !e.key.startsWith('@'))) {
+        for (final m in cited.allMatches(value as String)) {
+          expect(m[1]!.startsWith('Sahih ') || (m[1] == "Jami' at-Tirmidhi" && m[2] == '3507'), isTrue, reason: '$key cites ${m[0]}');
+        }
+      }
+    });
   });
 
   group('store', () {
@@ -1671,6 +2196,65 @@ void main() {
       expect(s.progress, greaterThan(1));
       s.setHardDay(false);
       expect(s.todayGoal, 2000);
+    });
+
+    test('the names of Allah: one on each day the full light is reached, in their order; none on a hard day; '
+        'new until opened; saved', () async {
+      final s = await store();
+      s.setTodaySteps(2000); // 1500 m: not yet
+      expect((s.namesMet, s.nameToday), (0, null));
+      s.setTodaySteps(2700); // 2025 m: the full light
+      expect((s.namesMet, s.nameToday, s.isNewName), (1, 0, true), reason: 'Allah, first');
+      s.setTodaySteps(6000);
+      expect(s.namesMet, 1, reason: 'one a day, however far');
+      s.readName();
+      expect(s.isNewName, isFalse);
+      final again = await store(saved: {'nur.v1': (await SharedPreferences.getInstance()).getString('nur.v1')!});
+      expect((again.namesMet, again.nameToday, again.isNewName), (1, 0, false), reason: 'kept');
+
+      // The next day: the next name. A higher goal changes nothing but the walk.
+      final today = DateTime.now();
+      Clock.debugNow = () => DateTime(today.year, today.month, today.day + 1, 15);
+      addTearDown(() => Clock.debugNow = () => DateTime.now().add(DateTime(today.year, today.month, today.day, 15).difference(today)));
+      s.setGoal(10000);
+      s.setTodaySteps(13400); // 10 050 m
+      expect((s.namesMet, s.nameToday), (2, 1), reason: 'ar-Rahman, second');
+
+      // A hard day brings none, even past the usual goal.
+      Clock.debugNow = () => DateTime(today.year, today.month, today.day + 2, 15);
+      s.setGoal(2000);
+      s.setHardDay(true);
+      s.setTodaySteps(4000);
+      expect((s.namesMet, s.nameToday), (2, null));
+
+      // After the 99th they come again from the first.
+      s.debugMeetNames(99);
+      Clock.debugNow = () => DateTime(today.year, today.month, today.day + 3, 15);
+      s.setTodaySteps(3000);
+      expect((s.namesMet, s.nameToday), (99, 0));
+    });
+
+    test('hard day turned on after walking past it: its light is found at once, not at some later step', () async {
+      final s = await store();
+      s.setTodaySteps(1000); // 750 m already
+      expect(s.setHardDay(true), contains(hardDayFor(Clock.now())));
+      expect(s.found, contains(hardDayFor(Clock.now()).id));
+      expect(s.setHardDay(true), isEmpty, reason: 'found already');
+    });
+
+    test('a light found on an earlier day comes back on the path as found again, once a day', () async {
+      final s = await store();
+      s.debugFindAll(); // every light found, yesterday
+      final again = s.setTodaySteps(3000); // past today's first marks
+      expect(again, isNotEmpty, reason: 'the path goes round again: its lights are found again');
+      expect(again.every(s.foundBefore), isTrue);
+      expect(s.setTodaySteps(3000), isEmpty, reason: 'once a day');
+      final yesterday = s.found[again.first.id]!;
+      expect(again.map((l) => s.found[l.id]), everyElement(yesterday), reason: 'still first found yesterday');
+      s.foundAgain = {for (final id in s.foundAgain.keys) id: yesterday}; // a day on
+      expect(s.setTodaySteps(3000).map((l) => l.id), again.map((l) => l.id), reason: 'found again on another day');
+      expect(s.foundBefore(hardDayFor(Clock.now())), isTrue);
+      expect(s.setTodaySteps(3000).where((l) => longPath.any((e) => e.$2.id == l.id)), isEmpty, reason: 'the long path: once only');
     });
 
     test('walks without Health Connect still count; with it, the phone\'s count wins', () async {
@@ -1829,6 +2413,21 @@ void main() {
   });
 
   group('screens', () {
+    test('Nūr taps lightly only at its moments (going out, a light found on a walk, the walk done, a refresh, '
+        'holding the sky, a purchase, a hard day, facing the Qibla), never vibrates, and the reminder is silent', () {
+      final taps = <String, int>{};
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+        final text = f.readAsStringSync();
+        expect(text, isNot(contains(RegExp(r'HapticFeedback\.(vibrate|heavyImpact)|[Vv]ibrat'))), reason: f.path);
+        final n = RegExp(r'HapticFeedback\.\w+\(').allMatches(text).length;
+        if (n > 0) taps[f.uri.pathSegments.last] = n;
+      }
+      expect(taps, {'today.dart': 3, 'walk.dart': 2, 'sign_overlay.dart': 1, 'premium.dart': 1, 'qibla.dart': 1});
+      final activity = File('android/app/src/main/kotlin/com/darian/nur/MainActivity.kt').readAsStringSync();
+      expect(activity, isNot(contains('isHapticFeedbackEnabled = false')), reason: 'it would block the taps');
+      expect(File('lib/reminder.dart').readAsStringSync(), contains("LocalNotifier(channelId: 'walk', silent: true)"));
+    });
+
     testWidgets('welcome: night to dawn in four pages, connect, shape, then Today', (tester) async {
       final (s, steps) = await pump(tester, welcomed: false);
       expect(find.text('Nūr'), findsOneWidget);
@@ -1898,7 +2497,7 @@ void main() {
       await settle(tester);
       expect(Directionality.of(tester.element(find.text('اخرج'))), TextDirection.rtl);
       expect(find.text('نور اليوم'), findsOneWidget);
-      final first = beforeFirstStep(DateTime.now(), null); // dawn's light in the morning, else why we walk
+      final first = beforeFirstStep(Clock.now(), null); // dawn's light in the morning, else why we walk
       expect(find.textContaining(withoutVerseMarkers(first.arabic).substring(0, 12)), findsOneWidget, reason: 'the verse in Arabic');
       expect(find.text(first.sourceArabic), findsOneWidget);
       await tester.tap(find.text('اخرج'));
@@ -1925,15 +2524,180 @@ void main() {
       await pump(tester);
       expect(find.text("TODAY'S LIGHT"), findsOneWidget);
       expect(find.text('0 m'), findsOneWidget);
-      expect(find.textContaining(beforeFirstStep(DateTime.now(), null).en.substring(0, 20)), findsOneWidget);
+      expect(find.textContaining(beforeFirstStep(Clock.now(), null).en.substring(0, 20)), findsOneWidget);
       expect(find.text('Next light in 300 m'), findsOneWidget);
+    });
+
+    testWidgets('the Qibla: a light tap on turning to face it, not again while the hand trembles at the edge, again '
+        'after turning away and back', (tester) async {
+      final (s, _) = await pump(tester);
+      await s.allowLocation(); // Aachen: the Qibla at 126°
+      final taps = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final compass = _Compass();
+      Navigator.of(tester.element(find.byType(Scaffold).first)).push(MaterialPageRoute<void>(builder: (_) => QiblaScreen(sensor: compass)));
+      await settle(tester);
+      Future<void> turn(double to) async {
+        for (var i = 0; i < 30; i++) {
+          compass.readings.add(to);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await turn(0);
+      expect(taps, isEmpty);
+      await turn(125); // within 3°
+      expect(taps, ['HapticFeedbackType.lightImpact']);
+      await turn(132); // 6° off: trembling at the edge
+      await turn(127);
+      expect(taps, hasLength(1));
+      await turn(160); // turned away
+      await turn(126);
+      expect(taps, hasLength(2));
+
+      // The compass not to be trusted: how to put it right, Android's rating rising, until it is.
+      Future<void> field(int accuracy, double microtesla, {double dip = 65, int readings = 12}) async {
+        for (var i = 0; i < readings; i++) {
+          compass.fields.add((accuracy: accuracy, microtesla: microtesla, dip: dip));
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+      }
+
+      expect(find.text('Calibrate the compass'), findsNothing);
+      await field(1, 49);
+      expect(find.text('Calibrate the compass'), findsOneWidget);
+      expect(find.text('Compass accuracy: low'), findsOneWidget);
+      expect(find.text('Done'), findsNothing, reason: 'it goes by itself once put right');
+      await turn(160);
+      await turn(126);
+      expect(taps, hasLength(2), reason: 'no tap for facing it while the compass is off');
+      await field(2, 49);
+      expect(find.text('The compass is ready. Turn until the arrow points straight up.'), findsOneWidget);
+      expect(find.text('Calibrate the compass'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Turn until the arrow points straight up.'), findsOneWidget);
+      await field(3, 150, readings: 6); // walking past a steel door: a second
+      expect(find.text('The compass is disturbed here'), findsNothing, reason: 'no warning that comes and goes');
+      await field(3, 47);
+      await field(3, 150); // a magnetic case: over 2 seconds
+      expect(find.text('The compass is disturbed here'), findsOneWidget);
+      expect(find.textContaining('Steel in walls and floors'), findsOneWidget);
+      await field(3, 47);
+      expect(find.text('The compass is disturbed here'), findsNothing);
+      expect(find.textContaining('The compass is ready.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await field(3, 49, dip: 40); // steel in the floor: the strength as Earth's, the direction bent
+      expect(find.text('The compass is disturbed here'), findsOneWidget);
+      await field(3, 49, dip: 60); // 5° off: as Earth's
+      expect(find.text('The compass is disturbed here'), findsNothing);
+      // Opened by hand: the same hint, closed with Done.
+      await tester.tap(find.text('Arrow looks wrong? Calibrate the compass'));
+      await tester.pump();
+      expect(find.text('Calibrate the compass'), findsOneWidget);
+      expect(find.textContaining('Tilt it forward and back, then left and right'), findsOneWidget);
+      expect(find.text('Compass accuracy: high'), findsOneWidget);
+      await tester.ensureVisible(find.text('Done'));
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(find.text('Calibrate the compass'), findsNothing);
+      expect(taps, hasLength(2));
+      await compass.readings.close();
+      await compass.fields.close();
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('prayer times: from Settings, a time moved for the mosque, another method, the Hanafi Asr; the widget '
+        'opens them', (tester) async {
+      final (s, _) = await pump(tester);
+      await s.setShowPrayerTimes(true);
+      await tester.tap(find.byTooltip('Settings'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Calculation method'));
+      await settle(tester);
+      expect(find.text("Muslim World League · Asr: Shafi'i, Maliki, Hanbali"), findsOneWidget);
+      await tester.tap(find.text('Calculation method'));
+      await settle(tester);
+      expect(find.byType(PrayerPage), findsOneWidget);
+      expect(find.text('Chosen for your area'), findsOneWidget);
+      final fajr = s.todaySunTimes!.fajr;
+      expect(find.textContaining(RegExp(r'^\d+ \S.* 14\d\d$')), findsOneWidget, reason: "today's Hijri date at the top");
+      expect(find.textContaining('Sahih Muslim 632'), findsNothing, reason: 'the hadith notes: a tap away');
+      await tester.tap(find.text('From the Sunnah'));
+      await settle(tester, 4);
+      final up = hhmm(s.todaySunTimes!.sunrise.add(const Duration(minutes: 15)));
+      expect(find.text('After Fajr · \u2066${hhmm(fajr)}–$up\u2069'), findsOneWidget, reason: 'sitting after Fajr until the sun is up');
+      expect(find.textContaining('he sat at the place of worship till the sun had risen enough'), findsOneWidget);
+      expect(find.text('Sahih Muslim 670'), findsOneWidget);
+      expect(find.text('The Ḍuḥā prayer · from $up'), findsOneWidget);
+      expect(find.textContaining('to pray two rakʿat of Duha prayer'), findsOneWidget);
+      expect(find.text('Sahih al-Bukhari 1981 · Sahih Muslim 721'), findsOneWidget);
+      expect(find.text('Translation of the meaning (sunnah.com).'), findsNWidgets(2), reason: 'whose translation');
+      expect(find.textContaining('Hajj'), findsNothing, reason: 'not the weak hadith of at-Tirmidhi 586');
+      expect(find.textContaining('Sahih Muslim 632'), findsOneWidget, reason: 'the angels at Fajr and Asr');
+      Navigator.of(tester.element(find.textContaining('Sahih Muslim 632'))).pop();
+      await settle(tester, 4);
+
+      // Fajr two minutes later, then back.
+      await tester.tap(find.text('Fajr'));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      expect(s.prayerAdjust, [2, 0, 0, 0, 0]);
+      expect(find.text(hhmm(fajr.add(const Duration(minutes: 2)))), findsOneWidget);
+      expect(find.text('\u2066+2\u2069 min'), findsNWidgets(2), reason: 'by the time, and between − and +');
+      await tester.tap(find.text('Back to the calculated times'));
+      await tester.pump();
+      expect(s.prayerAdjust, [0, 0, 0, 0, 0]);
+
+      // Another method, chosen by the times it gives.
+      await tester.tap(find.text('Muslim World League'));
+      await settle(tester);
+      expect(find.textContaining('Chosen for your area · Fajr '), findsOneWidget);
+      expect(find.text('OTHER METHODS'), findsOneWidget);
+      await tester.ensureVisible(find.text('Diyanet, Turkey'));
+      await tester.tap(find.text('Diyanet, Turkey'));
+      await settle(tester);
+      expect(s.prayerMethodId, 'turkey');
+      expect(find.text('Diyanet, Turkey'), findsOneWidget);
+      expect(find.text('Chosen for your area'), findsNothing);
+
+      // Asr: each way with its time; the Hanafi one later.
+      final standard = s.todaySunTimes!.asr;
+      final page = find.descendant(of: find.byType(PrayerPage), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('Hanafi'), 200, scrollable: page);
+      await tester.tap(find.text('Hanafi'));
+      await tester.pump();
+      expect(s.asrShadow, 2);
+      expect(s.todaySunTimes!.asr.isAfter(standard), isTrue);
+      expect(tester.takeException(), isNull);
+
+      // The prayer widget tapped: its times.
+      Navigator.of(tester.element(find.byType(PrayerPage))).pop();
+      await settle(tester);
+      expect(find.byType(PrayerPage), findsNothing);
+      (s.homeWidget as FakeHomeScreenWidget).prayerTaps.add(null);
+      await settle(tester);
+      expect(find.byType(PrayerPage), findsOneWidget);
     });
 
     testWidgets('a walk: the sky brightens, light appears on the way, the end says what you found', (tester) async {
       final (s, steps) = await pump(tester);
+      final taps = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') taps.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
       await tester.tap(find.text('Go out'));
       await settle(tester);
       expect(find.text('WALKING INTO THE LIGHT'), findsOneWidget);
+      expect(taps, ['HapticFeedbackType.mediumImpact'], reason: 'a light tap: on your way');
       steps.live_.add(10000); // the phone's counter as the walk starts
       await settle(tester, 2);
       steps.live_.add(10200);
@@ -1942,12 +2706,14 @@ void main() {
       steps.live_.add(10450); // 337 m: the first light
       await settle(tester);
       expect(find.text('LIGHT FOUND'), findsOneWidget);
+      expect(taps, hasLength(2), reason: 'felt in the hand: a light');
       expect(find.textContaining(pathFor(Clock.now(), 2000, {})[0].$2.en.substring(0, 30)), findsOneWidget);
       steps.live_.add(11400); // 1050 m
       await settle(tester);
       await tester.tap(find.text('Finish walk'));
       await settle(tester);
       expect(find.text('You went out.'), findsOneWidget);
+      expect(taps.last, 'HapticFeedbackType.lightImpact');
       await tester.tap(find.text('Done'));
       await settle(tester);
       expect(find.text('1.1 km'), findsOneWidget);
@@ -1969,6 +2735,25 @@ void main() {
       expect(find.text('You stepped out.'), findsOneWidget);
     });
 
+    testWidgets('the walk screen is built again once a second, when its clock changes, not every frame', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Go out'));
+      await settle(tester, 7); // a little over 1 s in
+      final clock = find.textContaining(RegExp(r'\d+:\d\d'));
+      String time() => RegExp(r'\d+:\d\d').firstMatch(tester.widget<Text>(clock).data!)![0]!;
+      expect(time(), '0:01');
+      final sky = tester.widget(find.byType(Sky));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 8)); // 120 frames a second, within the same second
+      }
+      expect(tester.widget(find.byType(Sky)), same(sky), reason: 'the stars move on their own; the screen is not built again');
+      await tester.pump(const Duration(milliseconds: 950));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(time(), '0:02', reason: 'the clock goes on');
+      await tester.tap(find.text('Finish walk'));
+      await settle(tester);
+    });
+
     testWidgets('the back gesture during a walk finishes it, never loses it', (tester) async {
       final (s, steps) = await pump(tester);
       await tester.tap(find.text('Go out'));
@@ -1982,6 +2767,124 @@ void main() {
       await settle(tester);
       expect(find.text('You went out.'), findsOneWidget);
       expect(s.walkSteps.values.single, 800);
+    });
+
+    testWidgets('the sky never jumps: its clock only counts up, past two minutes and from screen to screen', (tester) async {
+      await pump(tester);
+      double clock() =>
+          (tester
+                      .widgetList<CustomPaint>(find.byType(CustomPaint))
+                      .lastWhere((w) => w.painter is SkyPainter && (w.painter! as SkyPainter).layers.contains(SkyLayer.lights))
+                      .painter!
+                  as SkyPainter)
+              .time
+              .value;
+      final start = clock();
+      await tester.pump(const Duration(seconds: 125));
+      expect(clock() - start, closeTo(125 / 120, 0.01), reason: 'on past two minutes: no jump back to the start');
+      final before = clock();
+      Navigator.of(tester.element(find.byType(LightCard).first))
+          .push(MaterialPageRoute<void>(builder: (_) => const Sky(progress: 0, child: SizedBox.expand())));
+      await settle(tester);
+      expect(clock(), greaterThanOrEqualTo(before), reason: 'a new screen: the clouds go on from where they were');
+    });
+
+    testWidgets('pull to refresh: the circle follows the finger back up, and let go there nothing happens', (tester) async {
+      final (st, steps) = await pump(tester);
+      steps
+        ..isConnected = true
+        ..todaySteps = 4000; // read only by a refresh
+      double? circle() =>
+          find.byType(RefreshProgressIndicator).evaluate().isEmpty ? null : tester.getTopLeft(find.byType(RefreshProgressIndicator)).dy;
+      final g = await tester.startGesture(tester.getCenter(find.byType(LightCard).first));
+      for (var i = 0; i < 15; i++) {
+        await g.moveBy(const Offset(0, 10));
+        await tester.pump();
+      }
+      final down = circle()!;
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await tester.pump();
+      }
+      expect(circle()!, lessThan(down - 20), reason: 'back up with the finger');
+      for (var i = 0; i < 5; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await tester.pump();
+      }
+      expect(circle(), isNull, reason: 'all the way back: gone');
+      final page = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      for (var i = 0; i < 3; i++) {
+        await g.moveBy(const Offset(0, -10));
+        await tester.pump();
+      }
+      expect(page.pixels, greaterThan(0), reason: 'on up: the page scrolls again');
+      await g.up();
+      await settle(tester);
+      expect(st.todayMetres, 0, reason: 'undone: no refresh');
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+      await settle(tester);
+
+      final again = await tester.startGesture(tester.getCenter(find.byType(LightCard).first));
+      for (var i = 0; i < 15; i++) {
+        await again.moveBy(const Offset(0, 10));
+        await tester.pump();
+      }
+      await again.up();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(circle(), isNotNull, reason: 'spinning a moment, also when the refresh is done in a blink');
+      await settle(tester);
+      expect(st.todayMetres, greaterThan(0), reason: 'past the line: refreshed');
+      expect(circle(), isNull);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+    testWidgets('a new light: nothing opens by itself; a gold edge until opened, none when found again', (tester) async {
+      final (st, _) = await pump(tester);
+      Glass card() => tester.widget<Glass>(find.descendant(of: find.byType(LightCard), matching: find.byType(Glass)).first);
+      st.setTodaySteps(3000);
+      await settle(tester);
+      expect(find.byType(BottomSheet), findsNothing, reason: 'nothing opens by itself');
+      expect(find.textContaining('FOUND TODAY AT'), findsOneWidget, reason: 'the latest light, as always');
+      expect(card().edge, isNotNull, reason: 'found for the first time');
+      await tester.ensureVisible(find.byType(LightCard).first);
+      await tester.tap(find.byType(LightCard).first);
+      await settle(tester);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      // Opened: the light on the card, and today's earlier ones a swipe back, each read there.
+      final today = foundToday(st.todayMetres, Clock.now(), st.goal, st.seenBefore);
+      Finder shown(Light l) => find.textContaining(l.en.substring(0, 30)).hitTestable();
+      expect(today.length, greaterThan(1));
+      expect(shown(today.last), findsOneWidget);
+      expect(shown(today[today.length - 2]), findsNothing);
+      expect(st.isNew(today.first), isTrue);
+      for (var i = today.length - 2; i >= 0; i--) {
+        await tester.drag(find.byType(PageView), const Offset(500, 0));
+        await settle(tester);
+        expect(shown(today[i]), findsOneWidget, reason: 'swiped back to light $i');
+      }
+      expect(today.where(st.isNew), isEmpty, reason: 'each read in the sheet');
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await settle(tester);
+      // Read: the full light's name of Allah takes the card, new (gold) until opened.
+      expect(find.text("TODAY'S NAME"), findsOneWidget);
+      expect(find.text('Allāh'), findsOneWidget);
+      Glass nameCard() => tester.widget<Glass>(find.ancestor(of: find.text("TODAY'S NAME"), matching: find.byType(Glass)).first);
+      expect(nameCard().edge, isNotNull);
+      await tester.tap(find.text("TODAY'S NAME"));
+      await settle(tester, 3);
+      expect(find.byType(NamePages), findsOneWidget);
+      Navigator.of(tester.element(find.byType(NamePages))).pop();
+      await settle(tester, 3);
+      expect(find.text("TODAY'S NAME"), findsNothing, reason: 'opened: the latest light again');
+
+      st.nameDays = const []; // the lights alone
+      st.debugFindAll();
+      st.forgetAll();
+      st.debugFindAll();
+      st.setTodaySteps(3000); // all found on earlier days
+      st.nameDays = const [];
+      await settle(tester);
+      expect(find.textContaining('FOUND AGAIN TODAY AT'), findsOneWidget);
+      expect(card().edge, isNull, reason: 'found again: no gold');
     });
 
     testWidgets('hard day, new way and the weather', (tester) async {
@@ -2026,6 +2929,207 @@ void main() {
       expect(find.textContaining('${hardDays.length + rains.length} more waiting for hard days'), findsOneWidget);
     });
 
+    testWidgets('the names of Allah: their own tab in the collection, all 99 in order, met one a day; Arabic readers '
+        'see the Arabic only', (tester) async {
+      final (s, _) = await pump(tester);
+      s.debugMeetNames(2); // two met: the rest only their number
+      await tester.tap(find.byTooltip('The light you found'));
+      await settle(tester);
+      await tester.tap(find.text('Names of Allah'));
+      await settle(tester);
+      expect(find.text('2 of 99 · a new name each day'), findsOneWidget);
+      expect(find.text('Ar-Raḥmān'), findsOneWidget);
+      expect(find.text('Ar-Raḥīm'), findsNothing);
+      expect(find.text('3'), findsOneWidget, reason: 'the next, its number only');
+      await tester.tap(find.text('3'));
+      await settle(tester);
+      expect(find.byType(NamePages), findsNothing, reason: 'not met yet: nothing to open');
+      s.debugMeetNames(99);
+      await settle(tester);
+      expect(find.text("In the order of Jami' at-Tirmidhi 3507"), findsOneWidget);
+      // Tapped: what the scholars say of the list, and the sources under it.
+      await tester.tap(find.text("In the order of Jami' at-Tirmidhi 3507"));
+      await settle(tester);
+      expect(find.text('ABOUT THE 99 NAMES'), findsOneWidget);
+      expect(find.textContaining('it is in Sahih al-Bukhari 2736 and Sahih Muslim 2677'), findsOneWidget);
+      expect(find.textContaining('Ibn Hajar among them, held that a narrator added it'), findsOneWidget);
+      expect(find.textContaining('An-Nawawi wrote that the scholars agree'), findsOneWidget);
+      expect(find.text('REFERENCES'), findsOneWidget);
+      for (final source in ['Sahih al-Bukhari 2736', 'Sahih Muslim 2677', "Jami' at-Tirmidhi 3507", 'Ash-Shuraa 42:11']) {
+        expect(
+          find.descendant(of: find.byType(InkWell), matching: find.text(source)),
+          findsOneWidget,
+          reason: '$source: a link',
+        );
+      }
+      expect(find.text('Ibn Hajar, Fath al-Bari'), findsOneWidget);
+      expect(find.text('An-Nawawi, Sharh Sahih Muslim'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await settle(tester);
+      expect(find.text('Allāh'), findsOneWidget);
+      expect(find.text('Ar-Raḥmān'), findsOneWidget);
+      final grid = find.descendant(of: find.byType(Collection), matching: find.byType(Scrollable)).last;
+      await tester.scrollUntilVisible(find.text('Aṣ-Ṣabūr'), 400, scrollable: grid);
+      expect(find.text('99'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'every name fits its tile');
+      s.setLanguage('ar');
+      await settle(tester);
+      expect(find.text('Aṣ-Ṣabūr'), findsNothing);
+      expect(find.text(names99.last.arabic), findsOneWidget);
+    });
+
+    testWidgets('a name opens its own page: the name and its meaning, its verses behind a button, one at a time; swipe '
+        'to the next name; Arabic readers see the Arabic only', (tester) async {
+      final (s, _) = await pump(tester);
+      s.debugMeetNames(99);
+      await tester.tap(find.byTooltip('The light you found'));
+      await settle(tester);
+      await tester.tap(find.text('Names of Allah'));
+      await settle(tester);
+      await tester.tap(find.text('Ar-Raḥmān'));
+      await settle(tester, 3);
+      expect(find.text('The Most Merciful (to the creation)'), findsOneWidget);
+      expect(find.text('Al-Fatihah 1:1'), findsNothing, reason: 'the name alone first');
+      final reader = find.byType(PageView);
+      Future<void> read() async {
+        await tester.tap(find.descendant(of: find.byType(NamePages), matching: find.byType(TextButton)));
+        await settle(tester, 3);
+      }
+
+      Future<void> swipe([double dx = -600]) async {
+        await tester.drag(reader.last, Offset(dx, 0));
+        await settle(tester, 3);
+      }
+
+      Future<void> close() async {
+        Navigator.of(tester.element(reader.last)).pop();
+        await settle(tester, 3);
+      }
+
+      Future<void> source(String reference, String heading) async {
+        await tester.ensureVisible(find.text(reference)); // a long one scrolls
+        await settle(tester);
+        await tester.tap(find.text(reference)); // in the lights' sheet, to read at its source
+        await settle(tester, 3);
+        expect(find.text(heading), findsOneWidget);
+      }
+
+      Future<void> closeSheet() async {
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await settle(tester, 3);
+      }
+
+      expect(find.text('Show the 56 verses'), findsOneWidget);
+      await read();
+      expect(find.text('IN THE QURAN · 56 VERSES'), findsNothing, reason: 'no heading: the verse alone');
+      expect(find.text('Al-Fatihah 1:1'), findsOneWidget);
+      expect(find.text('1 / 56'), findsOneWidget);
+      expect(find.text('Al-Fatihah 1:3'), findsNothing, reason: 'one verse at a time');
+      final meaning = tester.widget<RichText>(
+        find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('In the name of Allāh')),
+      );
+      final golden = <String>[];
+      meaning.text.visitChildren((span) {
+        if (span is TextSpan && span.style?.color == gold && span.text != null) golden.add(span.text!);
+        return true;
+      });
+      expect(golden, ['Entirely Merciful'], reason: 'the name in gold in the translation too');
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Ar-Raḥmān')),
+        findsOneWidget,
+        reason: 'whose verses',
+      );
+      expect(tester.takeException(), isNull);
+      await swipe();
+      expect(find.text('Al-Fatihah 1:3'), findsOneWidget);
+      expect(find.text('2 / 56'), findsOneWidget);
+      await close();
+      final names = find.descendant(of: find.byType(NamePages), matching: find.byType(PageView));
+      await tester.drag(names, const Offset(-600, 0));
+      await settle(tester, 3);
+      expect(find.text('The Most Beneficent (to the believers)'), findsOneWidget);
+      final pages = tester.widget<PageView>(names).controller!;
+      pages.jumpToPage(20); // al-Qabid: "And it is Allah who withholds and extends", a verb
+      await settle(tester, 3);
+      expect(find.text('Al-Qābiḍ'), findsOneWidget);
+      await read();
+      expect(find.textContaining('In these verses the Quran says it of Allah in a word from the same root'), findsOneWidget);
+      await source('Al-Baqarah 2:245', 'FROM THE QURAN');
+      expect(find.text('Read in English on quran.com'), findsOneWidget);
+      await closeSheet();
+      for (var i = 0; i < 4; i++) {
+        await swipe(); // the last stays
+      }
+      expect(find.text('Sunan Abi Dawud 3451 · Sahih (al-Albani)'), findsOneWidget, reason: 'the hadith after the verses');
+      expect(find.text('4 / 4'), findsOneWidget);
+      await close();
+      pages.jumpToPage(98); // as-Sabur: patience is not said of Allah in the Quran
+      await settle(tester, 3);
+      expect(find.text('Aṣ-Ṣabūr'), findsOneWidget);
+      expect(find.text('Show the hadith'), findsOneWidget, reason: 'no verse: its hadith');
+      await read();
+      expect(find.text("This name is not in the Quran in this form. It comes in at-Tirmidhi's list of the names."), findsOneWidget);
+      expect(find.text('The hadith says it of Allah in a word from the same root.'), findsOneWidget);
+      expect(find.textContaining('None is more patient than Allah'), findsOneWidget);
+      expect(find.textContaining('English translation'), findsNothing, reason: 'whose translation: in its sheet');
+      await source('Sahih al-Bukhari 6099', 'FROM THE SUNNAH');
+      expect(find.text('Read in English on sunnah.com'), findsOneWidget);
+      await closeSheet();
+      await close();
+      pages.jumpToPage(0);
+      await settle(tester, 3);
+      await read();
+      expect(find.textContaining('the verses that say “I am Allah”'), findsOneWidget);
+      s.setLanguage('ar');
+      await settle(tester, 3);
+      expect(find.text('الأنعام ٣'), findsOneWidget);
+      await swipe(600); // right to left: the next comes from the left
+      expect(find.text('2 / 12'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('2 / 12')).textDirection, TextDirection.ltr, reason: 'not 12 / 2');
+      expect(tester.takeException(), isNull);
+      await close();
+      expect(find.text('Allāh'), findsNothing);
+
+      // German and Russian readers: the verses and hadith in their language, the link to that.
+      s.setLanguage('de');
+      pages.jumpToPage(names99.indexWhere((n) => n.latin == 'Al-Muqaddim'));
+      await settle(tester, 3);
+      expect(find.text('Den Vers zeigen'), findsOneWidget);
+      expect(find.text('Al-Muqaddim'), findsOneWidget);
+      expect(find.text('Der Vorausschickende'), findsOneWidget, reason: 'what it means, in German');
+      await read();
+      await swipe(); // its hadith after its one verse
+      expect(find.textContaining('Du bist derjenige, Der vorausschickt'), findsOneWidget);
+      await source('Sahih al-Bukhari 6398', 'Auf Deutsch lesen auf hadeethenc.com');
+      expect(find.text('Übersetzung der Bedeutung (hadeethenc.com).'), findsOneWidget);
+      expect(find.text('Auf Deutsch lesen auf hadeethenc.com'), findsOneWidget);
+      await closeSheet();
+      await close();
+      s.setLanguage('ru');
+      pages.jumpToPage(20); // al-Qabid
+      await settle(tester, 3);
+      expect(find.text('Показать 3 аята'), findsOneWidget);
+      expect(find.text('Аль-Кабид'), findsOneWidget, reason: 'the name as Russian books write it');
+      expect(find.text('Удерживающий'), findsOneWidget, reason: 'what it means, in Russian');
+      expect(find.text('Al-Qābiḍ'), findsNothing);
+      await read();
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Аль-Кабид')),
+        findsOneWidget,
+        reason: 'over the verses too',
+      );
+      expect(find.textContaining('Аллах удерживает и увеличивает'), findsOneWidget);
+      expect(find.textContaining('Поистине, Аллах — Устанавливающий цены'), findsNothing, reason: 'the hadith comes after the verses');
+      for (var i = 0; i < 3; i++) {
+        await swipe();
+      }
+      expect(find.textContaining('Поистине, Аллах — Устанавливающий цены'), findsOneWidget);
+      await source('Sunan Abi Dawud 3451 · Sahih (al-Albani)', 'Перевод смыслов (hadeethenc.com).');
+      expect(find.text('Читать по-русски на hadeethenc.com'), findsOneWidget);
+      expect(find.textContaining('Нажми, чтобы открыть оригинал'), findsNothing, reason: 'the link is to the Russian');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('settings: goal, height, connect, reminder', (tester) async {
       final (s, steps) = await pump(tester);
       await tester.tap(find.byTooltip('Settings'));
@@ -2051,7 +3155,7 @@ void main() {
       final gesture = await tester.startGesture(hills);
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 300));
-      final sign = signFor(SignTarget.mountains, DateTime.now(), prayerTimesFor(DateTime.now(), s.lat!, s.lng!)?.maghrib);
+      final sign = signFor(SignTarget.mountains, Clock.now(), prayerTimesFor(Clock.now(), s.lat!, s.lng!)?.maghrib);
       expect(find.text('A SIGN'), findsOneWidget);
       expect(find.text(sign.translationIn('en')), findsOneWidget);
       expect(find.text('${sign.surahName} · ${sign.surah}:${sign.ayah}'), findsOneWidget);
@@ -2090,6 +3194,11 @@ void main() {
     });
 
     testWidgets('holding the verse card opens it, not the sign behind it', (tester) async {
+      // Daytime at the test's place (Aachen) in any time zone: the verse card, not the last third of the night's.
+      final shift = Clock.now().difference(DateTime.now()); // the tests' clock
+      final utc = DateTime.now().toUtc();
+      Clock.debugNow = () => DateTime.utc(utc.year, utc.month, utc.day, 13).toLocal();
+      addTearDown(() => Clock.debugNow = () => DateTime.now().add(shift));
       final (s, _) = await pump(tester);
       await tester.runAsync(s.allowLocation);
       await settle(tester);
@@ -2134,6 +3243,43 @@ void main() {
       await tester.tapAt(const Offset(5, 5)); // close it
       await settle(tester);
       expect(tester.binding.hasScheduledFrame, isTrue, reason: 'back on Today: it twinkles again');
+    });
+
+    test('the hills reach the right edge, at any width (not cut short)', () async {
+      for (final w in const [411.0, 412.0, 393.0, 360.0, 1000.3]) {
+        const h = 900.0;
+        final recorder = ui.PictureRecorder();
+        SkyPainter(
+          progress: 0.5,
+          light: 0,
+          sun: 0,
+          time: kAlwaysCompleteAnimation,
+          moon: (phase: 0.5, tilt: null, altitude: null),
+          layers: const [SkyLayer.land],
+        ).paint(Canvas(recorder), Size(w, h));
+        final image = await recorder.endRecording().toImage(w.ceil(), h.toInt());
+        final px = (await image.toByteData())!;
+        int alpha(int x, int y) => px.getUint8((y * w.ceil() + x) * 4 + 3);
+        final edge = w.floor() - 1;
+        // Where the hill stands a few points in, it stands at the edge too (allowing for its slope).
+        final cut = [
+          for (var y = 0; y < h; y++)
+            if (alpha(edge - 3, y) == 255 && alpha(edge, y) == 0) y,
+        ];
+        expect(cut.length, lessThanOrEqualTo(2), reason: 'width $w: empty at the right edge on ${cut.length} rows');
+      }
+    });
+
+    test('text on the hills reads, however far the walk is (not dark on dark under a bright sky)', () {
+      for (var walk = 0.0; walk <= 1.0001; walk += 0.02) {
+        final ink = inkOnLand(walk);
+        // The lower hills' colours, as the sky paints them.
+        for (final (night, lit) in const [(Color(0xFF131936), Color(0xFF7DA27F)), (Color(0xFF0C1028), Color(0xFF5E8A66))]) {
+          final hill = Color.lerp(night, lit, Curves.easeIn.transform(walk.clamp(0.0, 1.0)))!;
+          expect(contrast(ink, hill), greaterThan(3.5), reason: 'walk ${walk.toStringAsFixed(2)}');
+        }
+      }
+      expect(inkOnLand(0), isNot(inkOn(1)), reason: 'no steps under a day sky: light text on the dark hills');
     });
 
     test('what a press on the sky holds', () {

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../clock.dart';
 import '../core/signs.dart';
 import 'sky.dart';
 import 'theme.dart';
@@ -60,7 +61,7 @@ class _SignGestureLayerState extends State<SignGestureLayer> {
     );
     if (target == null) return;
     HapticFeedback.lightImpact();
-    setState(() => _sign = signFor(target, DateTime.now(), widget.maghrib));
+    setState(() => _sign = signFor(target, Clock.now(), widget.maghrib));
   }
 
   void _release() => setState(() => _sign = null);

@@ -322,6 +322,16 @@ mixin _Steps on ChangeNotifier {
     return since;
   }
 
+  /// Of [since] steps on the counter since its last reading yesterday, today's: all of them up to 30 000
+  /// (a night's few belong to the morning); more hold much of yesterday too, so today's share by the
+  /// waking hours since. None of so many without the last reading's time.
+  int _todaysShare(int since, DateTime now) {
+    final from = _rawAt;
+    if (since <= 30000) return since;
+    final awake = from == null ? 0.0 : awakeMinutes(from, now);
+    return awake <= 0 ? 0 : (since * awakeMinutes(DateTime(now.year, now.month, now.day), now) / awake).round();
+  }
+
   void _onRaw(int raw) {
     if (raw < 0) return; // a broken reading
     final now = Clock.now();
@@ -329,7 +339,16 @@ mixin _Steps on ChangeNotifier {
     _rollDay(day);
     var n = stepsToday;
     final last = rawNow;
-    if (last != null && raw == last) return; // the same reading again
+    if (last != null && raw == last) {
+      // The same reading again; past midnight, the counter's count is today's from here.
+      if (_rawDay != day) {
+        _rawDay = day;
+        _rawSteps = stepsToday;
+        _rawAt = now;
+        _save();
+      }
+      return;
+    }
     // A first reading after a gap: its steps were taken since the counter was last read, not now (even
     // when Health Connect was read in between).
     final unseenFrom = last == null ? _rawAt : null;
@@ -343,8 +362,8 @@ mixin _Steps on ChangeNotifier {
     } else if (last == null) {
       // The night between yesterday and today: the counter can't tell yesterday evening's steps from
       // this morning's. With Health Connect, today's steps are its (read on refresh); without it, the
-      // steps since are today's.
-      if (!connected && since > 0 && since <= 30000 && Store.gapDays(_rawDay!, day) == 1) n = max(n, since);
+      // steps since are today's (_todaysShare).
+      if (!connected && since > 0 && Store.gapDays(_rawDay!, day) == 1) n = max(n, _todaysShare(since, now));
     } else {
       n += since; // midnight passed while watching
     }
@@ -380,9 +399,20 @@ mixin _Steps on ChangeNotifier {
   }
 
   void setCountOnlyOutdoor(bool on) {
+    final wasLive = placeFilterLive;
     countOnlyOutdoor = on;
+    _keepTodaySoFar(wasLive);
     setTodaySteps(stepsForGoal);
     _syncWalkDetection();
+  }
+
+  /// The filter just started (switched on, or the first place pinned with it on): what you walked
+  /// today so far still counts, so today's light doesn't vanish; from now on only outdoor walks add.
+  /// Steps still waiting for a place check are left to it.
+  void _keepTodaySoFar(bool wasLive) {
+    if (wasLive || !placeFilterLive || _stepsDay != _today) return;
+    final soFar = stepsToday - pendingStepsToday;
+    if (soFar > (outdoorStepsPerDay[_today] ?? 0)) outdoorStepsPerDay = {...outdoorStepsPerDay, _today: soFar};
   }
 
   /// Today's steps are now [n]. With only outdoor walks counting, each new step is counted, held for
@@ -686,7 +716,10 @@ mixin _Steps on ChangeNotifier {
 
   /// Pins a place, renames or resizes one, or unpins it; then looks where you are.
   Future<bool> addPlace(Place p) async {
-    final ok = await places.add(p);
+    final wasLive = placeFilterLive;
+    final saved = places.add(p); // in the list at once, saved a moment later
+    _keepTodaySoFar(wasLive); // before any step that comes meanwhile
+    final ok = await saved;
     if (ok) placesHintDay = 'done'; // pinned: Today never asks
     if (ok) _placesChanged();
     return ok;
@@ -703,7 +736,7 @@ mixin _Steps on ChangeNotifier {
   }
 
   void _placesChanged() {
-    _save();
+    setTodaySteps(stepsForGoal); // with a place or without one, other steps may count (saved too)
     _syncWalkDetection();
     scheduleMicrotask(_runPlaceCheck);
   }
@@ -726,7 +759,12 @@ mixin _Steps on ChangeNotifier {
     _checking = true;
     notifyListeners(); // Diagnostics: looking for a fix
     try {
-      final fix = await _gate.read(settles: (f) => decide(f, places.all) != AtPlace.unknown);
+      // Steps taken since the last check's fix: only a newer one can tell where they were.
+      final lastFixAt = lastPlaceCheckFix?.at;
+      final stepsSince = lastFixAt != null && pendingBatches.any((b) => !b.isQuestion && b.end.isAfter(lastFixAt));
+      final fix = await _gate
+          .read(settles: (f) => decide(f, places.all) != AtPlace.unknown, newerThan: stepsSince ? lastFixAt : null)
+          .timeout(Store.placeCheckLimit, onTimeout: () => null);
       _remember(_gate.before); // perhaps another app's, from while Nūr was closed
       final now = Clock.now();
       if (fix == null) {
@@ -767,13 +805,18 @@ mixin _Steps on ChangeNotifier {
     }
   }
 
-  /// No fix: try again soon while Nūr is in front and steps wait for a check, for up to 10 minutes.
+  /// No fix: try again soon while Nūr is in front and steps wait for a check, until 10 minutes after
+  /// the newest of them (new steps, new tries).
   void _retryAfterNoFix() {
     final now = Clock.now();
     _noFixSince ??= now;
     if (!_foreground) return;
-    if (!pendingBatches.any((b) => b.waitsForCheck)) return;
-    if (now.difference(_noFixSince!) > const Duration(minutes: 10)) return;
+    final waiting = [
+      for (final b in pendingBatches)
+        if (b.waitsForCheck) b.end,
+    ];
+    if (waiting.isEmpty) return;
+    if (now.difference(waiting.reduce((a, b) => a.isAfter(b) ? a : b)) > const Duration(minutes: 10)) return;
     _retryTimer?.cancel();
     _retryTimer = Timer(Store.noFixRetryDelay, _runPlaceCheck);
   }
@@ -966,7 +1009,7 @@ mixin _Steps on ChangeNotifier {
       final now = Clock.now();
       final todayStart = DateTime(now.year, now.month, now.day);
       final earliest = DateTime(now.year, now.month, now.day - 30);
-      final d = {...days}, out = {...outdoorStepsPerDay};
+      final added = <String, int>{}, raised = <String, int>{}; // what the past days gain
       for (
         var day = last.isBefore(earliest) ? earliest : last;
         day.isBefore(todayStart);
@@ -977,7 +1020,7 @@ mixin _Steps on ChangeNotifier {
         if (n <= 0) continue;
         final key = Store.dayKey(day);
         if (placeFilterLive) {
-          final seen = rolledOver?.$1 == key ? rolledOver!.$2 : (d.containsKey(key) || out.containsKey(key) ? null : 0);
+          final seen = rolledOver?.$1 == key ? rolledOver!.$2 : (days.containsKey(key) || outdoorStepsPerDay.containsKey(key) ? null : 0);
           if (seen == null || n <= seen) continue;
           // Steps Nūr didn't see that day (after it last did, or all day): no check can tell where you
           // were now. The step timeline tells the walks in them; without one, they count.
@@ -991,11 +1034,19 @@ mixin _Steps on ChangeNotifier {
                 ? "COUNTED +$unseen on $key: not seen by Nūr that day after ${hhmm(from)}, no step timeline to tell"
                 : 'TIMELINE +$unseen on $key: walking $w, around the house ${unseen - w} (not seen by Nūr that day after ${hhmm(from)})',
           );
-          out[key] = (out[key] ?? 0) + (w ?? unseen);
-          _raise(d, key, out[key]!);
+          added[key] = w ?? unseen;
         } else {
-          _raise(d, key, n);
+          raised[key] = n;
         }
+      }
+      // Into the days as they are now: steps may have been counted while Health Connect answered.
+      final d = {...days}, out = {...outdoorStepsPerDay};
+      for (final MapEntry(:key, :value) in added.entries) {
+        out[key] = (out[key] ?? 0) + value;
+        _raise(d, key, out[key]!);
+      }
+      for (final MapEntry(:key, :value) in raised.entries) {
+        _raise(d, key, value);
       }
       days = d;
       outdoorStepsPerDay = out;

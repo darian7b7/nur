@@ -385,23 +385,6 @@
    }
   },
   {
-   "id": "q16_15",
-   "en": "And He has cast into the earth firmly set mountains, lest it shift with you, and [made] rivers and roads, that you may be guided.",
-   "source": "An-Nahl 16:15",
-   "surah": 16,
-   "ayah": 15,
-   "arabicFrom": {
-    "quran": "16:15"
-   },
-   "ar": "وَأَلْقَىٰ فِى ٱلْأَرْضِ رَوَٰسِىَ أَن تَمِيدَ بِكُمْ وَأَنْهَـٰرًۭا وَسُبُلًۭا لَّعَلَّكُمْ تَهْتَدُونَ ﴿١٥﴾",
-   "sourceAr": "النحل ١٥",
-   "theme": "way",
-   "de": "Und Er hat auf der Erde festgegründete Berge gesetzt, daß sie nicht mit euch wanke, und Flüsse und Wege (geschaffen) - auf daß ihr rechtgeleitet werden möget",
-   "sourceDe": "An-Nahl 16:15",
-   "ru": "И Он установил на земле прочно стоящие горы, чтобы она не колебалась вместе с вами, а также реки и пути, — быть может, вы последуете верным путём,",
-   "sourceRu": "An-Nahl 16:15"
-  },
-  {
    "id": "q16_18",
    "en": "And if you should count the favors of Allah, you could not enumerate them. Indeed, Allah is Forgiving and Merciful.",
    "source": "An-Nahl 16:18",
@@ -739,23 +722,6 @@
      "дарует облегчение."
     ]
    }
-  },
-  {
-   "id": "q71_19",
-   "en": "And Allah has made for you the earth an expanse that you may follow therein roads of passage.",
-   "source": "Nuh 71:19–20",
-   "surah": 71,
-   "ayah": 19,
-   "arabicFrom": {
-    "quran": "71:19 71:20"
-   },
-   "ar": "وَٱللَّهُ جَعَلَ لَكُمُ ٱلْأَرْضَ بِسَاطًۭا ﴿١٩﴾ لِّتَسْلُكُوا۟ مِنْهَا سُبُلًۭا فِجَاجًۭا ﴿٢٠﴾",
-   "sourceAr": "نوح ١٩–٢٠",
-   "theme": "way",
-   "de": "Und Allah hat euch die Erde zu einer ausgebreiteten Unterlage gemacht, damit ihr auf ihr dahinziehen könnt - auf Wegen als breiten Durchgängen’.",
-   "sourceDe": "Nuh 71:19–20",
-   "ru": "Аллах сделал для вас землю ковром — чтобы вы шли по ней просторными путями.",
-   "sourceRu": "Nuh 71:19–20"
   },
   {
    "id": "q73_20",
@@ -1305,6 +1271,67 @@
    "sourceDe": "Luqman 31:17",
    "ru": "О сын мой! Выстаивай молитву, повелевай одобряемое, удерживай от предосудительного и будь терпелив к тому, что тебя постигло. Воистину, это — из дел, требующих решимости.",
    "sourceRu": "Luqman 31:17"
+  },
+  {
+   "id": "q16_96",
+   "en": "Whatever you have will end, but what Allah has is lasting. And We will surely give those who were patient their reward according to the best of what they used to do.",
+   "source": "An-Nahl 16:96",
+   "surah": 16,
+   "ayah": 96,
+   "arabicFrom": {
+    "quran": "16:96"
+   },
+   "ar": "مَا عِندَكُمْ يَنفَدُ وَمَا عِندَ ٱللَّهِ بَاقٍۢ وَلَنَجْزِيَنَّ ٱلَّذِينَ صَبَرُوٓا۟ أَجْرَهُم بِأَحْسَنِ مَا كَانُوا۟ يَعْمَلُونَ ﴿٩٦﴾",
+   "sourceAr": "النحل ٩٦",
+   "theme": "striving",
+   "de": "Was bei euch ist, geht zu Ende; was aber bei Allah ist, ist bleibend. Wir werden denjenigen, die standhaft sind, ganz gewiß mit ihrem Lohn das Beste vergelten von dem, was sie taten.",
+   "sourceDe": "An-Nahl 16:96",
+   "ru": "То, что у вас, иссякает, а то, что у Аллаха — остаётся. И Мы непременно воздадим тем, которые были терпеливы, их награду — по наилучшему из того, что они совершали.",
+   "sourceRu": "An-Nahl 16:96"
+  },
+  {
+   "id": "q16_97",
+   "en": "Whoever does righteousness, whether male or female, while he is a believer – We will surely cause him to live a good life.",
+   "source": "An-Nahl 16:97",
+   "surah": 16,
+   "ayah": 97,
+   "arabicFrom": {
+    "quran": "16:97:1-12"
+   },
+   "ar": "مَنْ عَمِلَ صَـٰلِحًۭا مِّن ذَكَرٍ أَوْ أُنثَىٰ وَهُوَ مُؤْمِنٌۭ فَلَنُحْيِيَنَّهُۥ حَيَوٰةًۭ طَيِّبَةًۭ",
+   "sourceAr": "النحل ٩٧",
+   "theme": "striving",
+   "de": "Wer rechtschaffen handelt, sei es Mann oder Frau, und dabei gläubig ist, den werden Wir ganz gewiß ein gutes Leben leben lassen.",
+   "sourceDe": "An-Nahl 16:97",
+   "ru": "Кто совершит праведное — будь то мужчина или женщина — будучи верующим, тому Мы непременно даруем благую жизнь",
+   "sourceRu": "An-Nahl 16:97",
+   "translationFrom": {
+    "de": [
+     "Wer rechtschaffen handelt",
+     "gutes Leben leben lassen."
+    ],
+    "ru": [
+     "Кто совершит праведное",
+     "даруем благую жизнь"
+    ]
+   }
+  },
+  {
+   "id": "q29_69",
+   "en": "And those who strive for Us – We will surely guide them to Our ways. And indeed, Allah is with the doers of good.",
+   "source": "Al-'Ankabut 29:69",
+   "surah": 29,
+   "ayah": 69,
+   "arabicFrom": {
+    "quran": "29:69"
+   },
+   "ar": "وَٱلَّذِينَ جَـٰهَدُوا۟ فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا وَإِنَّ ٱللَّهَ لَمَعَ ٱلْمُحْسِنِينَ ﴿٦٩﴾",
+   "sourceAr": "العنكبوت ٦٩",
+   "theme": "striving",
+   "de": "Diejenigen aber, die sich um Unsertwillen abmühen, werden Wir ganz gewiß Unsere Wege leiten. Und Allah ist wahrlich mit den Gutes Tuenden.",
+   "sourceDe": "Al-'Ankabut 29:69",
+   "ru": "Те, кто усердствует ради Нас, — Мы непременно наставим их на Наши пути. Воистину, Аллах — с добродетельными.",
+   "sourceRu": "Al-'Ankabut 29:69"
   }
  ],
  "times": [
@@ -1722,48 +1749,38 @@
    "sourceRu": "Al-Anbya 21:31"
   },
   {
-   "km": 100,
-   "id": "q16_97",
-   "en": "Whoever does righteousness, whether male or female, while he is a believer – We will surely cause him to live a good life.",
-   "source": "An-Nahl 16:97",
-   "surah": 16,
-   "ayah": 97,
+   "id": "q71_19",
+   "en": "And Allah has made for you the earth an expanse that you may follow therein roads of passage.",
+   "source": "Nuh 71:19–20",
+   "surah": 71,
+   "ayah": 19,
    "arabicFrom": {
-    "quran": "16:97:1-12"
+    "quran": "71:19 71:20"
    },
-   "ar": "مَنْ عَمِلَ صَـٰلِحًۭا مِّن ذَكَرٍ أَوْ أُنثَىٰ وَهُوَ مُؤْمِنٌۭ فَلَنُحْيِيَنَّهُۥ حَيَوٰةًۭ طَيِّبَةًۭ",
-   "sourceAr": "النحل ٩٧",
-   "de": "Wer rechtschaffen handelt, sei es Mann oder Frau, und dabei gläubig ist, den werden Wir ganz gewiß ein gutes Leben leben lassen.",
-   "sourceDe": "An-Nahl 16:97",
-   "ru": "Кто совершит праведное — будь то мужчина или женщина — будучи верующим, тому Мы непременно даруем благую жизнь",
-   "sourceRu": "An-Nahl 16:97",
-   "translationFrom": {
-    "de": [
-     "Wer rechtschaffen handelt",
-     "gutes Leben leben lassen."
-    ],
-    "ru": [
-     "Кто совершит праведное",
-     "даруем благую жизнь"
-    ]
-   }
+   "km": 100,
+   "ar": "وَٱللَّهُ جَعَلَ لَكُمُ ٱلْأَرْضَ بِسَاطًۭا ﴿١٩﴾ لِّتَسْلُكُوا۟ مِنْهَا سُبُلًۭا فِجَاجًۭا ﴿٢٠﴾",
+   "sourceAr": "نوح ١٩–٢٠",
+   "de": "Und Allah hat euch die Erde zu einer ausgebreiteten Unterlage gemacht, damit ihr auf ihr dahinziehen könnt - auf Wegen als breiten Durchgängen’.",
+   "sourceDe": "Nuh 71:19–20",
+   "ru": "Аллах сделал для вас землю ковром — чтобы вы шли по ней просторными путями.",
+   "sourceRu": "Nuh 71:19–20"
   },
   {
-   "km": 250,
-   "id": "q29_69",
-   "en": "And those who strive for Us – We will surely guide them to Our ways. And indeed, Allah is with the doers of good.",
-   "source": "Al-'Ankabut 29:69",
-   "surah": 29,
-   "ayah": 69,
+   "id": "q16_15",
+   "en": "And He has cast into the earth firmly set mountains, lest it shift with you, and [made] rivers and roads, that you may be guided.",
+   "source": "An-Nahl 16:15",
+   "surah": 16,
+   "ayah": 15,
    "arabicFrom": {
-    "quran": "29:69"
+    "quran": "16:15"
    },
-   "ar": "وَٱلَّذِينَ جَـٰهَدُوا۟ فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا وَإِنَّ ٱللَّهَ لَمَعَ ٱلْمُحْسِنِينَ ﴿٦٩﴾",
-   "sourceAr": "العنكبوت ٦٩",
-   "de": "Diejenigen aber, die sich um Unsertwillen abmühen, werden Wir ganz gewiß Unsere Wege leiten. Und Allah ist wahrlich mit den Gutes Tuenden.",
-   "sourceDe": "Al-'Ankabut 29:69",
-   "ru": "Те, кто усердствует ради Нас, — Мы непременно наставим их на Наши пути. Воистину, Аллах — с добродетельными.",
-   "sourceRu": "Al-'Ankabut 29:69"
+   "km": 250,
+   "ar": "وَأَلْقَىٰ فِى ٱلْأَرْضِ رَوَٰسِىَ أَن تَمِيدَ بِكُمْ وَأَنْهَـٰرًۭا وَسُبُلًۭا لَّعَلَّكُمْ تَهْتَدُونَ ﴿١٥﴾",
+   "sourceAr": "النحل ١٥",
+   "de": "Und Er hat auf der Erde festgegründete Berge gesetzt, daß sie nicht mit euch wanke, und Flüsse und Wege (geschaffen) - auf daß ihr rechtgeleitet werden möget",
+   "sourceDe": "An-Nahl 16:15",
+   "ru": "И Он установил на земле прочно стоящие горы, чтобы она не колебалась вместе с вами, а также реки и пути, — быть может, вы последуете верным путём,",
+   "sourceRu": "An-Nahl 16:15"
   },
   {
    "id": "q88_17",
@@ -1783,21 +1800,21 @@
    "sourceRu": "Al-Ghashiyah 88:17–20"
   },
   {
-   "id": "q16_96",
-   "en": "Whatever you have will end, but what Allah has is lasting. And We will surely give those who were patient their reward according to the best of what they used to do.",
-   "source": "An-Nahl 16:96",
-   "surah": 16,
-   "ayah": 96,
+   "id": "q17_37",
+   "en": "And do not walk upon the earth exultantly. Indeed, you will never tear the earth [apart], and you will never reach the mountains in height.",
+   "source": "Al-Isra 17:37",
+   "surah": 17,
+   "ayah": 37,
    "arabicFrom": {
-    "quran": "16:96"
+    "quran": "17:37"
    },
    "km": 1000,
-   "ar": "مَا عِندَكُمْ يَنفَدُ وَمَا عِندَ ٱللَّهِ بَاقٍۢ وَلَنَجْزِيَنَّ ٱلَّذِينَ صَبَرُوٓا۟ أَجْرَهُم بِأَحْسَنِ مَا كَانُوا۟ يَعْمَلُونَ ﴿٩٦﴾",
-   "sourceAr": "النحل ٩٦",
-   "de": "Was bei euch ist, geht zu Ende; was aber bei Allah ist, ist bleibend. Wir werden denjenigen, die standhaft sind, ganz gewiß mit ihrem Lohn das Beste vergelten von dem, was sie taten.",
-   "sourceDe": "An-Nahl 16:96",
-   "ru": "То, что у вас, иссякает, а то, что у Аллаха — остаётся. И Мы непременно воздадим тем, которые были терпеливы, их награду — по наилучшему из того, что они совершали.",
-   "sourceRu": "An-Nahl 16:96"
+   "ar": "وَلَا تَمْشِ فِى ٱلْأَرْضِ مَرَحًا إِنَّكَ لَن تَخْرِقَ ٱلْأَرْضَ وَلَن تَبْلُغَ ٱلْجِبَالَ طُولًۭا ﴿٣٧﴾",
+   "sourceAr": "الإسراء ٣٧",
+   "de": "Und gehe nicht übermütig auf der Erde einher. Du wirst ja die Erde nicht aufreißen noch die Berge an Höhe erreichen (können).",
+   "sourceDe": "Al-Isra 17:37",
+   "ru": "И не ходи по земле надменно: воистину, ты никогда не расколешь землю и не достигнешь гор высотой.",
+   "sourceRu": "Al-Isra 17:37"
   }
  ],
  "hardDays": [

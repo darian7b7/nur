@@ -20,7 +20,9 @@ class Light {
     required this.sourceArabic,
     this.sourceDe,
     this.sourceRu,
+    this.enHid,
     this.deHid,
+    this.ruHid,
     this.surah,
     this.ayah,
   });
@@ -35,7 +37,9 @@ class Light {
     sourceArabic: j['sourceAr'] as String,
     sourceDe: j['sourceDe'] as String?,
     sourceRu: j['sourceRu'] as String?,
+    enHid: j['enHid'] as String?,
     deHid: j['deHid'] as String?,
+    ruHid: j['ruHid'] as String?,
     surah: j['surah'] as int?,
     ayah: j['ayah'] as int?,
   );
@@ -51,7 +55,7 @@ class Light {
   /// German: Bubenheim for the Quran, HadeethEnc for hadith (none where HadeethEnc has none: English).
   final String? de;
 
-  /// Russian: Rwwad for the Quran, HadeethEnc for hadith.
+  /// Russian: Rwwad for the Quran; for hadith Abdullah Nirsha, or HadeethEnc where [ruHid] says so.
   final String? ru;
 
   /// "Al-Mulk 67:15", "Sahih Muslim 898", and the same in Arabic, German and Russian.
@@ -60,8 +64,11 @@ class Light {
   final String? sourceDe;
   final String? sourceRu;
 
-  /// The hadith's number on HadeethEnc, for its German page.
+  /// The hadith's number on HadeethEnc, for its German page; and for its English and Russian, where
+  /// those are HadeethEnc's too.
+  final String? enHid;
   final String? deHid;
+  final String? ruHid;
 
   /// The surah and ayah (null for hadith).
   final int? surah;
@@ -88,8 +95,9 @@ class Light {
   Uri get sourceUrl {
     final q = RegExp(r'(\d+):(\d+)(?:–(\d+))?$').firstMatch(source);
     if (surah != null && q != null) return Uri.parse('https://quran.com/${q[1]}/${q[2]}${q[3] == null ? '' : '-${q[3]}'}');
-    final h = RegExp(r'^Sahih (Muslim|al-Bukhari) (\d+)$').firstMatch(source)!;
-    return Uri.parse('https://sunnah.com/${h[1] == 'Muslim' ? 'muslim' : 'bukhari'}:${h[2]}');
+    final h = RegExp(r'^(Sahih Muslim|Sahih al-Bukhari|Sunan Abi Dawud) (\d+)').firstMatch(source)!;
+    final book = {'Sahih Muslim': 'muslim', 'Sahih al-Bukhari': 'bukhari', 'Sunan Abi Dawud': 'abudawud'}[h[1]];
+    return Uri.parse('https://sunnah.com/$book:${h[2]}');
   }
 
   /// Where the translation in [language] comes from (QuranEnc, HadeethEnc), or null if none is shown.
@@ -103,8 +111,13 @@ class Light {
       if (translation == null) return null;
       return Uri.parse('https://quranenc.com/en/browse/$translation/$surah/$ayah');
     }
-    if (language == 'de' && deHid != null) return Uri.parse('https://hadeethenc.com/de/browse/hadith/$deHid');
-    return null;
+    final hid = switch (language) {
+      'en' => enHid,
+      'de' => deHid,
+      'ru' => ruHid,
+      _ => null,
+    };
+    return hid == null ? null : Uri.parse('https://hadeethenc.com/$language/browse/hadith/$hid');
   }
 }
 
@@ -297,7 +310,13 @@ String distanceText(num metres, {String m = 'm', String km = 'km'}) {
 int metresFor(int steps, int strideCm) => (steps * strideCm / 100).round();
 
 /// A stride from body height: about 41.5% of it.
-int strideFor(int heightCm) => (heightCm * 0.415).round();
+int strideFor(int heightCm) => (heightCm * _stridePerHeight).round();
+
+/// The height a stride was worked out from (the other way round from [strideFor]).
+int heightFor(int strideCm) => (strideCm / _stridePerHeight).round();
+
+/// A step is about 0.415 of your height.
+const _stridePerHeight = 0.415;
 
 /// New way: one simple rule for today's walk, so old paths and old memories don't decide it. The rules
 /// are in the language files (newWay0 … newWay11).

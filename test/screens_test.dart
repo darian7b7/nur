@@ -18,12 +18,8 @@ const out = String.fromEnvironment('SHOTS');
 
 Future<void> loadFonts() async {
   final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts'; // wherever Flutter is
-  final roboto = FontLoader('Roboto');
-  for (final w in ['Regular', 'Medium', 'Bold', 'Black', 'Light', 'Thin']) {
-    roboto.addFont(Future.value(ByteData.sublistView(File('$dir/Roboto-$w.ttf').readAsBytesSync())));
-  }
-  await roboto.load();
   for (final (family, files) in const [
+    ('Roboto', ['Roboto.ttf', 'Roboto-Italic.ttf']),
     ('AmiriQuran', ['AmiriQuran-Regular.ttf']),
     ('Amiri', ['Amiri-Regular.ttf']),
     ('NotoSansArabic', ['NotoSansArabic-Regular.ttf', 'NotoSansArabic-Bold.ttf']),

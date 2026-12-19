@@ -12,6 +12,8 @@
     <!-- The prayer times widget turns to the next prayer on time, also while Nūr is closed. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- A light on a sky set as the wallpaper (granted without asking). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <application
         android:label="Nūr"
         android:name="${applicationName}"
@@ -57,6 +59,14 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Hands a picture to share (MainActivity, nur/share) to the app chosen, read-only. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/>
+        </provider>
         <!-- The home screen widgets: today's walk, and the prayer times. -->
         <receiver android:name=".NurWidgetProvider" android:label="@string/widget_walk" android:exported="true">
             <intent-filter>

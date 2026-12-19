@@ -20,6 +20,35 @@ import kotlin.math.tan
 /** One of the day's five prayers: [index] 0–4 is Fajr, Dhuhr, Asr, Maghrib, Isha. */
 data class Prayer(val at: Long, val index: Int, val day: LocalDate)
 
+/** How the times are worked out, as Nūr chose them (PrayerMethod, the Asr shadow and the user's
+ *  minutes in sun_times.dart): Fajr and Isha angles, or Isha [ishaAfter] minutes after Maghrib
+ *  ([ramadanIshaAfter] in Ramadan, 0: the same); the method's minutes for Fajr, sunrise, Dhuhr, Asr,
+ *  Maghrib and Isha ([shift]); Asr at [asr] shadows; the user's minutes for the five ([adjust]). */
+data class PrayerParams(
+    val fajr: Double = 18.0,
+    val isha: Double = 17.0,
+    val ishaAfter: Int = 0,
+    val ramadanIshaAfter: Int = 0,
+    val shift: IntArray = intArrayOf(0, 0, 1, 0, 0, 0),
+    val asr: Int = 1,
+    val adjust: IntArray = intArrayOf(0, 0, 0, 0, 0),
+) {
+    companion object {
+        /** From "fajr,isha,ishaAfter,ramadanIshaAfter,shift×6,asr,adjust×5" as Nūr saved it; the
+         *  Muslim World League's (Nūr's default) if missing or unreadable. */
+        fun parse(saved: String): PrayerParams = try {
+            val v = saved.split(',').map { it.trim().toDouble() }
+            require(v.size == 16)
+            PrayerParams(
+                v[0], v[1], v[2].toInt(), v[3].toInt(),
+                IntArray(6) { v[4 + it].toInt() }, v[10].toInt(), IntArray(5) { v[11 + it].toInt() },
+            )
+        } catch (_: Throwable) {
+            PrayerParams()
+        }
+    }
+}
+
 /** The prayer times, calculated here as Nūr does in lib/core/sun_times.dart, so the widget keeps
  *  going while Nūr is closed and the phone travels. */
 object PrayerTimes {
@@ -28,10 +57,11 @@ object PrayerTimes {
     /** Yesterday's to the day after tomorrow's prayers in order, or null without a place or today. */
     fun around(context: Context, data: WidgetData, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<Prayer>? {
         val (lat, lng) = placeOf(context, data) ?: return null
+        val params = PrayerParams.parse(data.string("prayerParams"))
         val prayers = ArrayList<Prayer>(20)
         for (offset in -1L..2L) {
             val day = today.plusDays(offset)
-            val times = forDay(day, lat, lng, zone)
+            val times = forDay(day, lat, lng, zone, params)
             if (times == null) {
                 if (offset == 0L) return null
                 continue
@@ -72,7 +102,7 @@ object PrayerTimes {
 
     /** Fajr, Dhuhr, Asr, Maghrib and Isha on [localDay] in [zone] (epoch ms), or null: as prayerTimesFor
      *  in sun_times.dart, step for step, so the widget and the alarms show what Nūr shows. */
-    fun forDay(localDay: LocalDate, latitude: Double, lng: Double, zone: ZoneId = ZoneId.systemDefault()): LongArray? {
+    fun forDay(localDay: LocalDate, latitude: Double, lng: Double, zone: ZoneId = ZoneId.systemDefault(), p: PrayerParams = PrayerParams()): LongArray? {
         if (!validPlace(latitude, lng)) return null
         val day = solarDay(localDay, lng, zone)
         val midnight = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -84,10 +114,15 @@ object PrayerTimes {
         val noonDecl = sunAt(moment(noon)).first
 
         // Sunrise, noon, Asr and sunset each at least 15 minutes apart, with an hour of night.
+        // Asr by either shadow: the latitude used, and so every other time, is the same whichever is chosen.
         fun distinct(lat: Double): Boolean {
-            val rise = minutesFromNoon(noonDecl, lat, -0.833)
-            val asr = minutesFromNoon(noonDecl, lat, asrElevation(noonDecl, lat))
-            return rise != null && asr != null && asr >= 15.0 && rise - 15.0 >= asr && 1440.0 - 2.0 * rise >= 60.0
+            val rise = minutesFromNoon(noonDecl, lat, -0.833) ?: return false
+            if (1440.0 - 2.0 * rise < 60.0) return false
+            for (shadow in intArrayOf(1, 2)) {
+                val asr = minutesFromNoon(noonDecl, lat, asrElevation(noonDecl, lat, shadow)) ?: return false
+                if (asr < 15.0 || rise - 15.0 < asr) return false
+            }
+            return true
         }
 
         var lat = latitude
@@ -108,21 +143,38 @@ object PrayerTimes {
 
         val rise = sunTime(-0.833, -1) ?: return null
         val set = sunTime(-0.833, 1) ?: return null
-        val asr = sunTime(asrElevation(noonDecl, lat), 1) ?: return null
+        val asr = sunTime(asrElevation(noonDecl, lat, p.asr), 1) ?: return null
         val night = 1440.0 - (set - rise)
         val fajrLimit = rise - night * 0.3
         val ishaLimit = set + night * 0.2833333333333333
-        val fajr = maxOf(sunTime(-18.0, -1) ?: fajrLimit, fajrLimit)
-        val isha = minOf(sunTime(-17.0, 1) ?: ishaLimit, ishaLimit)
+        val fajr = maxOf(sunTime(-p.fajr, -1) ?: fajrLimit, fajrLimit)
+        val maghrib = ceil(set + p.shift[4]) // the end of a fast: never shown early
+        // Isha a fixed time after Maghrib (longer in Ramadan where the method says so), or by the angle.
+        val after = if (p.ramadanIshaAfter > 0 && hijriMonth(localDay) == 9) p.ramadanIshaAfter else p.ishaAfter
+        val isha = if (after > 0) minOf(maghrib + after, ishaLimit) else minOf(sunTime(-p.isha, 1) ?: ishaLimit, ishaLimit)
 
-        // Maghrib rounded up (never before sunset), the rest to the nearest minute.
+        // To the nearest minute (Maghrib is whole already).
         return longArrayOf(
-            nearest(midnight, fajr),
-            nearest(midnight, noon),
-            nearest(midnight, asr),
-            midnight + ceil(set).toLong() * 60_000,
-            nearest(midnight, isha),
+            nearest(midnight, fajr + p.shift[0] + p.adjust[0]),
+            nearest(midnight, noon + p.shift[2] + p.adjust[1]),
+            nearest(midnight, asr + p.shift[3] + p.adjust[2]),
+            nearest(midnight, maghrib + p.adjust[3]),
+            nearest(midnight, isha + p.shift[5] + p.adjust[4]),
         )
+    }
+
+    /** The month (1–12) of [date] in the civil Islamic calendar, as hijriDate in hijri.dart. */
+    fun hijriMonth(date: LocalDate): Int {
+        val a = (14 - date.monthValue) / 12
+        val y = date.year + 4800 - a
+        val m = date.monthValue + 12 * a - 3
+        val jd = date.dayOfMonth + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+        var l = jd - 1948440 + 10632
+        val n = (l - 1) / 10631
+        l = l - 10631 * n + 354
+        val j = ((10985 - l) / 5316) * ((50 * l) / 17719) + (l / 5670) * ((43 * l) / 15238)
+        l = l - ((30 - j) / 15) * ((17719 * j) / 50) - (j / 16) * ((15238 * j) / 43) + 29
+        return (24 * l) / 709
     }
 
     /** The sun's declination (radians) and the equation of time (minutes) at [epochMs]: Meeus, as
@@ -160,7 +212,7 @@ object PrayerTimes {
         return acos(c) * 180 / PI * 4
     }
 
-    private fun asrElevation(decl: Double, lat: Double) = atan(1.0 / (tan(abs(lat * PI / 180 - decl)) + 1.0)) * 180 / PI
+    private fun asrElevation(decl: Double, lat: Double, shadow: Int) = atan(1.0 / (tan(abs(lat * PI / 180 - decl)) + shadow)) * 180 / PI
 
     /** [minutes] after [midnight], rounded half away from zero as Dart does. */
     private fun nearest(midnight: Long, minutes: Double): Long = midnight + roundAsDart(minutes) * 60_000

@@ -1,12 +1,14 @@
 // Nūr in everyday situations: flight mode, at home with places pinned, nothing pinned, no Health
 // Connect, and when "Were you outside?" comes. Each test prints what the app would show.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nur/clock.dart';
+import 'package:nur/core/home_habits.dart';
 import 'package:nur/core/light.dart';
 import 'package:nur/core/sun_times.dart';
 import 'package:nur/core/walk_timeline.dart';
@@ -21,11 +23,13 @@ import 'package:nur/l10n/app_localizations.dart';
 import 'package:nur/main.dart';
 
 import 'nur_test.dart' show FakeGate, FakeSteps, loadTestContent, settle, store;
+import 'test_clock.dart';
 
 const home = Place(id: 'p-home', lat: 50.86456, lng: 6.15472, radiusM: 100, name: 'Home');
 LocationFix fixAt(double metresNorth, {double acc = 10}) => LocationFix(50.86456 + metresNorth / 111195, 6.15472, acc, Clock.now());
-final atHome = fixAt(3, acc: 12);
-final outside = fixAt(600, acc: 15);
+// Fresh each time: a fix carries the time it was had.
+LocationFix get atHome => fixAt(3, acc: 12);
+LocationFix get outside => fixAt(600, acc: 15);
 
 /// A phone with Health Connect or not, places pinned or not, "only outdoor walks" on or off.
 Future<(Store, FakeSteps, FakeGate)> phone({bool hc = true, bool pinned = true, bool outdoorOnly = true}) async {
@@ -41,6 +45,17 @@ Future<(Store, FakeSteps, FakeGate)> phone({bool hc = true, bool pinned = true, 
   );
   await CreditLog.clear();
   return (s, steps, gate);
+}
+
+/// Health Connect that answers for past days only when [answer] completes.
+class _SlowHistory extends FakeSteps {
+  final answer = Completer<void>();
+
+  @override
+  Future<int?> stepsOn(DateTime day) async {
+    await answer.future;
+    return super.stepsOn(day);
+  }
 }
 
 /// [n] steps a minute from [from], for [minutes] (Health Connect's step records).
@@ -111,11 +126,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadTestContent);
   setUpAll(() => Store.justAddedShownFor = Duration.zero);
-  setUpAll(() {
-    final real = DateTime.now();
-    final offset = DateTime(real.year, real.month, real.day, 15).difference(real);
-    Clock.debugNow = () => DateTime.now().add(offset);
-  });
+  setUpAll(() => Clock.debugNow = testClock());
   tearDownAll(() => Clock.debugNow = DateTime.now);
 
   group('nothing pinned', () {
@@ -138,6 +149,58 @@ void main() {
       await report('1b pinned but filter off', s);
       expect(s.todayMetres, metresFor(800, s.strideCm));
       expect(s.askSteps, 0);
+    });
+
+    test('1c. walked first, then Home pinned: today so far still counts; after that only outdoor steps add', () async {
+      final (s, steps, gate) = await phone(hc: false, pinned: false);
+      gate.fix = atHome;
+      await closedThenOpened(s, steps, 3000, const Duration(minutes: 40));
+      final walked = s.todayMetres;
+      List<String> lights() => [for (final l in foundToday(s.todayMetres, Clock.now(), s.goal, s.seenBefore)) l.id];
+      final lit = lights();
+      expect(walked, metresFor(3000, s.strideCm));
+      expect(lit, isNotEmpty);
+
+      // Pinned (the filter starts): nothing disappears.
+      await s.addPlace(home);
+      await pumpEventQueue(times: 80); // its place check: at home
+      s.setTodaySteps(s.stepsForGoal);
+      expect(s.placeFilterLive, isTrue);
+      expect(counted(s), 3000, reason: 'the steps before pinning still count');
+      expect(s.todayMetres, walked);
+      expect(lights(), lit);
+
+      // Then: steps at home don't add, a walk outside does.
+      steps.live_.add(43040);
+      await pumpEventQueue(times: 80);
+      await s.refreshPlaceState();
+      expect(counted(s), 3000, reason: 'around the house');
+      gate.fix = outside;
+      await s.refreshPlaceState();
+      steps.live_.add(43340);
+      await pumpEventQueue(times: 80);
+      await report('1c walked, then Home pinned, then 40 steps at home and 300 outside', s);
+      expect(counted(s), 3300);
+      expect(s.todayMetres, metresFor(3300, s.strideCm));
+
+      // Switched off (every step) and on again: today's number never drops.
+      s.setCountOnlyOutdoor(false);
+      final all = s.todayMetres;
+      expect(all, metresFor(s.stepsToday, s.strideCm));
+      s.setCountOnlyOutdoor(true);
+      expect(s.todayMetres, all);
+    });
+
+    test('1d. Home pinned with the filter off, walked, then switched on: today so far still counts', () async {
+      final (s, steps, gate) = await phone(hc: false, outdoorOnly: false);
+      gate.fix = atHome;
+      await closedThenOpened(s, steps, 2000, const Duration(minutes: 30));
+      final walked = s.todayMetres;
+      expect(walked, metresFor(2000, s.strideCm));
+      s.setCountOnlyOutdoor(true);
+      expect(s.placeFilterLive, isTrue);
+      expect(counted(s), 2000);
+      expect(s.todayMetres, walked);
     });
   });
 
@@ -410,6 +473,7 @@ void main() {
     });
 
     test('6c. no HC: 800 steps over four hours at home are your usual steps: no question', () async {
+      atHour(15); // an afternoon at home (the night hours count no steps)
       final (s, steps, gate) = await phone(hc: false);
       gate.fix = atHome;
       await s.refreshPlaceState();
@@ -421,6 +485,7 @@ void main() {
     });
 
     test('6d. "No, at home" teaches your usual steps: the same next time is not asked', () async {
+      atHour(15); // an afternoon at home
       final (s, steps, gate) = await phone(hc: false);
       gate.fix = atHome;
       await s.refreshPlaceState();
@@ -494,6 +559,7 @@ void main() {
     });
 
     test('6j. no HC, the first reading of the day: judged (and asked) from last evening, not midnight', () async {
+      atHour(15); // opened in the afternoon: last evening, the night and the morning unseen
       final now = Clock.now();
       final yesterday = DateTime(now.year, now.month, now.day - 1, 20);
       final steps = FakeSteps();
@@ -530,7 +596,46 @@ void main() {
       expect(s.askSteps, 1800);
       expect(s.askSpan!.from, yesterday, reason: 'Today says "since yesterday 20:00"');
       s.answerAsk(false);
-      expect(s.habits.samples.single.minutes, 4 * 60 + 9 * 60, reason: '20–24 and 06–15 awake, not 06–15 alone');
+      // 20–24 as the clock really ran (an hour more where it went back at midnight, as in Chile in April).
+      final evening = DateTime(now.year, now.month, now.day).difference(yesterday).inMinutes;
+      expect(s.habits.samples.single.minutes, evening + 9 * 60, reason: '20–24 and 06–15 awake, not 06–15 alone');
+    });
+
+    test('6j2. no HC, the day\'s first reading after 30 000+ steps: today\'s share, not none (step worlds)', () async {
+      atHour(18); // last read yesterday at 08:00: 34 hours of steps in one reading
+      final now = Clock.now();
+      final yesterday = DateTime(now.year, now.month, now.day - 1, 8);
+      Future<Store> opened(int since) async {
+        final steps = FakeSteps();
+        final s = await store(
+          steps: steps,
+          saved: {
+            'nur.v1': jsonEncode({
+              'welcomed': true,
+              'steps': {
+                'day': Store.dayKey(yesterday),
+                'n': 2000,
+                'rawDay': Store.dayKey(yesterday),
+                'raw': 100000,
+                'rawSteps': 2000,
+                'rawAt': yesterday.millisecondsSinceEpoch,
+              },
+            }),
+          },
+        );
+        await s.checkAccess();
+        await pumpEventQueue();
+        steps.live_.add(100000 + since);
+        await pumpEventQueue();
+        return s;
+      }
+
+      expect((await opened(12000)).stepsToday, 12000, reason: 'up to 30 000: all of them, as before');
+      final s = await opened(34000);
+      // Awake 08–24 yesterday and 06–18 today: 12 of the 28 waking hours are today's.
+      final share = 34000 * awakeMinutes(DateTime(now.year, now.month, now.day), now) / awakeMinutes(yesterday, now);
+      expect(s.stepsToday, share.round(), reason: 'more: today\'s share of them, not none');
+      expect(s.stepsToday, inInclusiveRange(13500, 15700)); // 14 571 (a clock change moves it a little)
     });
 
     test('6k. "Forget all walks" forgets the outdoor steps, held steps and what was learned', () async {
@@ -608,7 +713,7 @@ void main() {
   });
 
   group('past days Nūr did not see', () {
-    final now = Clock.now();
+    late final now = Clock.now(); // read in a test, after the tests' clock is set
     DateTime dayAgo(int n, [int hour = 0]) => DateTime(now.year, now.month, now.day - n, hour);
 
     /// Nūr last saw 3000 steps yesterday at 17:00; Health Connect has [yesterday] for the day and
@@ -682,6 +787,38 @@ void main() {
       final s = await after(5000);
       expect(s.outdoorStepsPerDay[Store.dayKey(dayAgo(1))], 3200);
     });
+
+    test('7e. steps counted while Health Connect is read for the past days stay counted (found by the step worlds)', () async {
+      final steps = _SlowHistory()..isConnected = true;
+      final s = await store(
+        steps: steps,
+        gate: FakeGate()..fix = outside,
+        places: [home],
+        saved: {
+          'nur.v1': jsonEncode({
+            'welcomed': true,
+            'countOnlyOutdoor': true,
+            'steps': {'historyDay': Store.dayKey(dayAgo(1))},
+          }),
+        },
+      );
+      await s.refreshPlaceState(); // out
+      s.startLive();
+      steps.live_.add(1000);
+      await pumpEventQueue();
+      steps.live_.add(1300); // walking, watched: 300 counted
+      await pumpEventQueue();
+      final reading = s.refresh(); // yesterday, from Health Connect: it takes a moment
+      await pumpEventQueue();
+      steps.live_.add(1700); // 400 more meanwhile
+      await pumpEventQueue();
+      expect(counted(s), 700);
+      steps.answer.complete();
+      await reading;
+      await report('7e outdoor steps while the past days are read', s);
+      expect(counted(s), 700, reason: 'not the 300 from before Health Connect was asked');
+      expect(s.todayMetres, metresFor(700, s.strideCm));
+    });
   });
 
   group('no history of where you were', () {
@@ -737,7 +874,7 @@ void main() {
   });
 
   group('the question on Today says when', () {
-    final now = Clock.now();
+    late final now = Clock.now(); // read in a test, after the tests' clock is set
     DateTime on(int daysAgo, int hour) => DateTime(now.year, now.month, now.day - daysAgo, hour);
 
     Future<void> question(
@@ -749,6 +886,7 @@ void main() {
       Size size = const Size(412, 915),
       double text = 1,
     }) async {
+      atHour(15); // the questions are about walks this morning and afternoon, last evening and before
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       tester.platformDispatcher.textScaleFactorTestValue = text;

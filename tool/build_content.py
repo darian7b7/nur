@@ -3,7 +3,7 @@
 
     python3 tool/build_content.py
 
-Reads and rewrites assets/content/lights.json. Nothing Arabic is typed by hand:
+Reads and rewrites assets/content/content.json. Nothing Arabic is typed by hand:
 - Quran: the Uthmani text from quran.com, cut to the words given in "arabicFrom.quran"
   ("2:257:1-9" = words 1 to 9 of 2:257; "94:5 94:6" = two whole verses; " … " = a gap).
 - Hadith: the Arabic of Sahih al-Bukhari / Sahih Muslim (fawazahmed0/hadith-api, the same texts as
@@ -20,7 +20,7 @@ import unicodedata
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONTENT = os.path.join(ROOT, 'assets', 'content', 'lights.json')
+CONTENT = os.path.join(ROOT, 'assets', 'content', 'content.json')
 CACHE = os.path.join(ROOT, 'tool', '.cache')
 HADITH = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{}.min.json'
 AR_DIGITS = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')

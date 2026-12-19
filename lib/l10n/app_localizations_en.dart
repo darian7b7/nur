@@ -89,9 +89,6 @@ class LEn extends L {
   String get lightFound => 'Light found';
 
   @override
-  String get lightFoundMore => 'Light found · more in your collection';
-
-  @override
   String get weatherQuestion => 'What is it like outside?';
 
   @override
@@ -323,9 +320,6 @@ class LEn extends L {
   }
 
   @override
-  String get yourSteps => 'Your steps';
-
-  @override
   String get dailyReminder => 'Daily walk reminder';
 
   @override
@@ -388,6 +382,74 @@ class LEn extends L {
 
   @override
   String get yourLight => 'Your light';
+
+  @override
+  String get namesOfAllah => 'Names of Allah';
+
+  @override
+  String get namesOrder => 'In the order of Jami\' at-Tirmidhi 3507';
+
+  @override
+  String get namesAbout => 'About the 99 names';
+
+  @override
+  String get namesAboutHadith =>
+      'The hadith that Allah has ninety-nine names, and that whoever knows them enters Paradise, is authentic: it is in Sahih al-Bukhari 2736 and Sahih Muslim 2677.';
+
+  @override
+  String get namesAboutList =>
+      'The list of the names itself is not the Prophet\'s ﷺ words. It comes only in Jami\' at-Tirmidhi 3507, and many hadith scholars, Ibn Hajar among them, held that a narrator added it. The scholars gathered the names from the Quran and the Sunnah, and their lists differ a little. Nūr follows at-Tirmidhi\'s, the one most books use.';
+
+  @override
+  String get namesAboutMore =>
+      'Allah\'s names are not only these ninety-nine. An-Nawawi wrote that the scholars agree this hadith does not limit His names: it tells of the reward for these. And nothing in this world is like Him: “There is nothing like unto Him” (Ash-Shuraa 42:11).';
+
+  @override
+  String get namesReferences => 'References';
+
+  @override
+  String get namesRefIbnHajar => 'Ibn Hajar, Fath al-Bari';
+
+  @override
+  String get namesRefNawawi => 'An-Nawawi, Sharh Sahih Muslim';
+
+  @override
+  String get namesToday => 'Today\'s name';
+
+  @override
+  String namesProgress(int count) {
+    return '$count of 99 · a new name each day';
+  }
+
+  @override
+  String namesShowVerses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show the $count verses',
+      one: 'Show the verse',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get namesShowHadith => 'Show the hadith';
+
+  @override
+  String get namesNotInQuran =>
+      'This name is not in the Quran in this form. It comes in at-Tirmidhi\'s list of the names.';
+
+  @override
+  String get namesByMeaning =>
+      'This name is not in the Quran in this form. In these verses the Quran says it of Allah in a word from the same root.';
+
+  @override
+  String get namesAllahVerses =>
+      'Allah is named throughout the Quran. Here are the verses that say “I am Allah” and “He is Allah”.';
+
+  @override
+  String get namesHadithByMeaning =>
+      'The hadith says it of Allah in a word from the same root.';
 
   @override
   String foundOf(String count, String total) {
@@ -479,6 +541,83 @@ class LEn extends L {
       'Long-press your home screen, tap Widgets, pick Nūr.';
 
   @override
+  String get prayerMethod => 'Calculation method';
+
+  @override
+  String get prayerForArea => 'Chosen for your area';
+
+  @override
+  String get prayerOtherMethods => 'Other methods';
+
+  @override
+  String get prayerMethodMwl => 'Muslim World League';
+
+  @override
+  String get prayerMethodIsna => 'Islamic Society of North America';
+
+  @override
+  String get prayerMethodEgypt => 'Egyptian General Authority of Survey';
+
+  @override
+  String get prayerMethodMakkah => 'Umm al-Qura, Makkah';
+
+  @override
+  String get prayerMethodKarachi => 'University of Islamic Sciences, Karachi';
+
+  @override
+  String get prayerMethodTurkey => 'Diyanet, Turkey';
+
+  @override
+  String get prayerMethodDubai => 'Dubai';
+
+  @override
+  String get prayerMethodQatar => 'Qatar';
+
+  @override
+  String get prayerMethodKuwait => 'Kuwait';
+
+  @override
+  String get prayerMethodSeasia => 'Indonesia, Malaysia, Singapore';
+
+  @override
+  String get asrMajority => 'Shafi\'i, Maliki, Hanbali';
+
+  @override
+  String get asrMajorityNote => 'When a shadow is as long as its object';
+
+  @override
+  String get asrHanafi => 'Hanafi';
+
+  @override
+  String get asrHanafiNote => 'When a shadow is twice as long';
+
+  @override
+  String get prayerTapToMove => 'Tap a time to move it to match your mosque.';
+
+  @override
+  String get prayerFromSunnah => 'From the Sunnah';
+
+  @override
+  String prayerMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get prayerReset => 'Back to the calculated times';
+
+  @override
+  String get prayerCalculated =>
+      'Calculated on your phone for where you are. Your mosque\'s timetable comes first.';
+
+  @override
+  String prayerSettingsSummary(String method, String asr) {
+    return '$method · Asr: $asr';
+  }
+
+  @override
+  String get prayerMoved => 'Times moved for your mosque';
+
+  @override
   String get prayerFajr => 'Fajr';
 
   @override
@@ -516,6 +655,39 @@ class LEn extends L {
   String get qiblaTurn => 'Turn until the arrow points straight up.';
 
   @override
+  String get qiblaCalibrate => 'Calibrate the compass';
+
+  @override
+  String get qiblaCalibrateHow =>
+      'Hold your phone in front of you. Tilt it forward and back, then left and right, then hold it flat and turn it all the way round. Slowly, twice.';
+
+  @override
+  String get qiblaCalibrateAway =>
+      'Do it away from metal and electronics, with the phone out of any magnetic case or holder.';
+
+  @override
+  String get qiblaMagnetTitle => 'The compass is disturbed here';
+
+  @override
+  String get qiblaMagnet =>
+      'Steel in walls and floors, a car, metal furniture, a magnetic case or holder, or electronics nearby bend the compass. Try another spot, near a window or outside, with the phone out of any magnetic case.';
+
+  @override
+  String get qiblaAccuracyLow => 'Compass accuracy: low';
+
+  @override
+  String get qiblaAccuracyMedium => 'Compass accuracy: medium';
+
+  @override
+  String get qiblaAccuracyHigh => 'Compass accuracy: high';
+
+  @override
+  String get qiblaReady => 'The compass is ready.';
+
+  @override
+  String get qiblaCheck => 'Arrow looks wrong? Calibrate the compass';
+
+  @override
   String get qiblaNoCompass =>
       'This device has no compass sensor, so Nūr can\'t point the way from here.';
 
@@ -530,6 +702,9 @@ class LEn extends L {
   String get locationTitle => 'Location';
 
   @override
+  String get permissions => 'Permissions';
+
+  @override
   String get locationAllowed =>
       'Allowed. You can turn it off any time in your phone\'s settings.';
 
@@ -539,7 +714,7 @@ class LEn extends L {
 
   @override
   String get locationWhy =>
-      'Your approximate location, for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.';
+      'Your approximate location, for the prayer times below, the Qibla, the Dhuhr reminder, and so the sun and moon in the sky stand where they really are. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.';
 
   @override
   String get locationWhyQibla =>
@@ -568,7 +743,7 @@ class LEn extends L {
 
   @override
   String get prayerTimesNote =>
-      'Calculated from where you are, not downloaded: the standard (Shafi\'i) convention for Asr. Not a replacement for a verified local timetable.';
+      'Calculated on your phone for where you are, nothing downloaded. Choose the method and Asr, or match your mosque\'s times.';
 
   @override
   String get prayerLocationNote =>
@@ -598,23 +773,32 @@ class LEn extends L {
       'Fajr and Asr are also, by the hadith, when the night\'s and day\'s recording angels change over (Sahih Muslim 632).';
 
   @override
-  String ishraqLine(String from, String to) {
-    return 'After Fajr until sunrise ($from–$to): stay seated in dhikr, then pray two rak\'ahs — the hadith promises the reward of a full Hajj and ʿUmrah (Jāmiʿ at-Tirmidhī 586, graded ḥasan).';
+  String sunnahAfterFajr(String times) {
+    return 'After Fajr · $times';
   }
 
   @override
-  String get showHijriDate => 'Show today\'s Hijri date';
+  String get sunnahAfterFajrHadith =>
+      'Simak narrated on the authority of Jabir b. Samura that when the Messenger of Allah (ﷺ) observed the dawn prayer, he sat at the place of worship till the sun had risen enough.';
+
+  @override
+  String get sunnahAfterFajrSource => 'Sahih Muslim 670';
+
+  @override
+  String sunnahDuha(String from) {
+    return 'The Ḍuḥā prayer · from $from';
+  }
+
+  @override
+  String get sunnahDuhaHadith =>
+      'Narrated Abu Huraira: My friend (the Prophet (ﷺ)) advised me to observe three things: (1) to fast three days a month; (2) to pray two rakʿat of Duha prayer (forenoon prayer); and (3) to pray witr before sleeping.';
+
+  @override
+  String get sunnahDuhaSource => 'Sahih al-Bukhari 1981 · Sahih Muslim 721';
 
   @override
   String get hijriNote =>
       'The calculated (civil) Islamic calendar. May land a day off your mosque\'s own moon-sighting announcement — that\'s normal, not an error here.';
-
-  @override
-  String get showIshraq => 'Show Ishrāq note';
-
-  @override
-  String get ishraqNote =>
-      'A small line under the prayer times: stay seated in dhikr after Fajr until sunrise, then pray two rak\'ahs.';
 
   @override
   String get widgetAppearance => 'Widget appearance';
@@ -638,6 +822,27 @@ class LEn extends L {
   String get themePlain => 'Plain';
 
   @override
+  String get themeDawn => 'Dawn';
+
+  @override
+  String get themeOasis => 'Oasis';
+
+  @override
+  String get themeLantern => 'Lantern';
+
+  @override
+  String get themeDune => 'Dune';
+
+  @override
+  String get themeBosphorus => 'Bosphorus';
+
+  @override
+  String get themeRose => 'Rose';
+
+  @override
+  String get themeOwn => 'Your own';
+
+  @override
   String get nextPrayerCaps => 'NEXT PRAYER';
 
   @override
@@ -645,7 +850,11 @@ class LEn extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'When you are at a place you pinned, Nūr still counts your steps, but not toward today\'s outdoor walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.';
+      'Steps at places you pinned don\'t count toward today\'s outdoor walk.';
+
+  @override
+  String get onlyOutdoorHow =>
+      'Nūr still counts them, just not toward the walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.';
 
   @override
   String get placesNote =>
@@ -797,10 +1006,17 @@ class LEn extends L {
   String get noteQuran => 'Translation of the meaning (Saheeh International).';
 
   @override
+  String get noteQuranEnglish =>
+      'Translation of the meaning (Saheeh International).';
+
+  @override
   String get noteSunnah => 'Translation of the meaning (sunnah.com).';
 
   @override
   String get noteSunnahEnglish => 'Translation of the meaning (sunnah.com).';
+
+  @override
+  String get noteHadeethEnc => 'Translation of the meaning (hadeethenc.com).';
 
   @override
   String get noteRussian =>
@@ -810,4 +1026,42 @@ class LEn extends L {
   String lastThird(String fajr) {
     return 'It\'s the night\'s last third, until $fajr — many take this as the time a prayer is most readily answered (Sahih Muslim 758).';
   }
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get setAsWallpaper => 'Set as wallpaper';
+
+  @override
+  String get wallpaperWhere => 'Set the wallpaper on';
+
+  @override
+  String get wallpaperHome => 'Home screen';
+
+  @override
+  String get wallpaperLock => 'Lock screen';
+
+  @override
+  String get wallpaperBoth => 'Home and lock screen';
+
+  @override
+  String get wallpaperSet => 'Wallpaper set';
+
+  @override
+  String get wallpaperFailed => 'Couldn\'t set the wallpaper.';
+
+  @override
+  String get shareFailed => 'Couldn\'t open sharing.';
+
+  @override
+  String get swipeForLights => 'Swipe for the lights you found';
+
+  @override
+  String cardFoundAgainAt(String distance) {
+    return 'Found again today at $distance';
+  }
+
+  @override
+  String get lightFoundAgain => 'Light found again';
 }

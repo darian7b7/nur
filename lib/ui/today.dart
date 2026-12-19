@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../clock.dart';
 import '../core/light.dart';
+import '../core/names.dart';
 import '../core/sun_times.dart';
 import '../dev_tools.dart';
 import '../places.dart';
@@ -16,8 +17,9 @@ import '../store.dart';
 import 'collection.dart';
 import 'diagnostics.dart';
 import 'light_card.dart';
-import 'night_skies.dart';
+import 'name_page.dart';
 import 'places_ui.dart';
+import 'premium.dart';
 import 'qibla.dart';
 import 'settings.dart';
 import 'sky.dart';
@@ -42,9 +44,6 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      StoreScope.of(context).onFound = (fresh) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) showFound(context, fresh);
-      };
       _refresh();
     });
     _timer = Timer.periodic(const Duration(minutes: 2), (_) => _refresh());
@@ -66,9 +65,8 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     if (!mounted) return;
     final store = StoreScope.of(context);
-    final fresh = await store.refresh();
+    await store.refresh();
     await store.planReminder();
-    if (mounted && fresh.isNotEmpty) showFound(context, fresh);
   }
 
   Future<void> _go({bool rainy = false}) async {
@@ -76,7 +74,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
     // A walk needs the step counter: ask first, never start a walk that can't count.
     if (!await store.counterReady()) return;
     if (!mounted) return;
-    HapticFeedback.mediumImpact();
+    HapticFeedback.mediumImpact(); // a light tap: on your way
     Navigator.of(context).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 700),
@@ -93,7 +91,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
     final store = StoreScope.of(context);
     final target = store.progress;
     final m = store.shownMetres; // held while new metres are being counted
-    final now = DateTime.now();
+    final now = Clock.now();
     final found = foundToday(m, now, store.goal, store.seenBefore);
     final next = nextToday(m, now, store.goal, store.seenBefore);
     final hard = store.isHardDay;
@@ -109,11 +107,15 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
       cardLabel = l.cardHardDay;
     } else if (found.isNotEmpty) {
       card = found.last;
-      cardLabel = l.cardFoundAt(context.dist(foundAt(found.last, now, store.goal, store.seenBefore) ?? 0));
+      final at = context.dist(foundAt(found.last, now, store.goal, store.seenBefore) ?? 0);
+      cardLabel = store.foundBefore(found.last) ? l.cardFoundAgainAt(at) : l.cardFoundAt(at);
     } else {
       card = beforeFirstStep(now, store.todaySunTimes); // dawn's light in the morning, else why we walk
       cardLabel = l.cardBeforeFirstStep;
     }
+    // The full light reached: today's name of Allah, once a new light found has been read, until it is
+    // opened (then it is in the Names tab, and the card is the latest light again).
+    final name = found.isNotEmpty && store.isNew(found.last) || !store.isNewName ? null : store.nameToday;
 
     return Scaffold(
       body: Sky(
@@ -121,14 +123,13 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
         lat: store.lat,
         lng: store.lng,
         realTime: true,
-        night: shownNightSky(store),
         builder: (context, p) {
           final ink = inkOn(p), muted = mutedOn(p);
           return SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: RefreshIndicator(
+                child: _PullToRefresh(
                   onRefresh: _refresh,
                   child: LayoutBuilder(
                     builder: (context, box) => SingleChildScrollView(
@@ -145,6 +146,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                     l.appTitle,
                                     style: TextStyle(color: ink, fontSize: 24, fontWeight: FontWeight.w300, letterSpacing: 1.5),
                                   ),
+                                  if (store.supporter) const SupporterMark(),
                                   const Spacer(),
                                   IconButton(
                                     tooltip: l.tooltipQibla,
@@ -234,14 +236,23 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                               ],
                                             ),
                                           )
-                                        : LightCard(key: ValueKey(card.id), light: card, progress: p, label: cardLabel),
+                                        : name != null
+                                        ? _NameCard(key: ValueKey('name $name'), index: name, progress: p, isNew: store.isNewName)
+                                        : LightCard(
+                                            key: ValueKey(card.id),
+                                            light: card,
+                                            progress: p,
+                                            label: cardLabel,
+                                            isNew: store.isNew(card),
+                                            today: found,
+                                          ),
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 10),
                               SizedBox(
                                 height: 20,
-                                child: Text(context.nextLight(next), style: TextStyle(color: muted)),
+                                child: Text(context.nextLight(next), style: TextStyle(color: mutedOnLand(target))), // on the hills
                               ),
                               const SizedBox(height: 14),
                               FadeIn(
@@ -289,7 +300,7 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
                                             on: hard,
                                             onTap: () {
                                               HapticFeedback.selectionClick();
-                                              store.setHardDay(!hard);
+                                              store.setHardDay(!hard); // walked that far already: its light is on the card
                                             },
                                           ),
                                         ),
@@ -348,6 +359,178 @@ class _TodayState extends State<Today> with WidgetsBindingObserver {
           Navigator.of(sheet).pop();
           _go(rainy: w == Weather.rain);
         },
+      ),
+    );
+  }
+}
+
+/// Pull down to refresh. Unlike RefreshIndicator, the circle follows the finger back up as well (the page
+/// stays put while it is out): let go above the line and nothing happens. Moves only while pulled or
+/// refreshing.
+class _PullToRefresh extends StatefulWidget {
+  const _PullToRefresh({required this.onRefresh, required this.child});
+
+  final Future<void> Function() onRefresh;
+  final Widget child; // a scroll view that can always scroll
+
+  @override
+  State<_PullToRefresh> createState() => _PullToRefreshState();
+}
+
+class _PullToRefreshState extends State<_PullToRefresh> with SingleTickerProviderStateMixin {
+  static const _line = 100.0; // pulled this far: let go to refresh
+  late final _pull = AnimationController.unbounded(vsync: this); // how far, following the finger
+  bool _dragging = false, _atTop = true, _refreshing = false;
+
+  bool get _pulled => _dragging && _pull.value > 0;
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    _atTop = n.metrics.extentBefore <= 0;
+    if (n is ScrollStartNotification && n.dragDetails != null) _dragging = true; // a drag up or down, not sideways
+    return false;
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (!_dragging || _refreshing) return;
+    if (_pull.value > 0 || (_atTop && e.delta.dy > 0)) {
+      final before = _pull.value;
+      _pull.value = max(0.0, before + e.delta.dy);
+      if (before < _line && _pull.value >= _line) HapticFeedback.selectionClick(); // far enough: let go to refresh
+    }
+  }
+
+  Future<void> _letGo() async {
+    _dragging = false;
+    if (_refreshing || _pull.value <= 0) return;
+    if (_pull.value < _line) {
+      _pull.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut); // not far enough: undone
+      return;
+    }
+    setState(() => _refreshing = true);
+    _pull.animateTo(_line, duration: const Duration(milliseconds: 150));
+    try {
+      // Spinning a moment at least: a refresh done in a blink would look like nothing happened.
+      await Future.wait([widget.onRefresh(), Future<void>.delayed(const Duration(milliseconds: 700))]);
+    } finally {
+      if (mounted) {
+        setState(() => _refreshing = false);
+        _pull.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context);
+    return Stack(
+      children: [
+        Listener(
+          onPointerMove: _move,
+          onPointerUp: (_) => _letGo(),
+          onPointerCancel: (_) => _letGo(),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: ScrollConfiguration(
+              behavior: behavior.copyWith(physics: _StillWhilePulled(() => _pulled, parent: behavior.getScrollPhysics(context))),
+              child: widget.child,
+            ),
+          ),
+        ),
+        AnimatedBuilder(
+          animation: _pull,
+          builder: (context, _) {
+            final t = (_pull.value / _line).clamp(0.0, 1.0);
+            return Positioned(
+              top: 60 * t - 20, // from just above the top to 40 below it
+              left: 0,
+              right: 0,
+              child: t == 0
+                  ? const SizedBox.shrink()
+                  : Center(
+                      child: Opacity(
+                        opacity: t,
+                        child: RefreshProgressIndicator(value: _refreshing ? null : 0.8 * t),
+                      ),
+                    ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The page under a pull to refresh: still while the circle is out (the finger moves the circle), and at
+/// the top a pull down never moves it.
+class _StillWhilePulled extends ScrollPhysics {
+  const _StillWhilePulled(this.pulled, {super.parent});
+
+  final bool Function() pulled;
+
+  @override
+  _StillWhilePulled applyTo(ScrollPhysics? ancestor) => _StillWhilePulled(pulled, parent: buildParent(ancestor));
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
+      pulled() || (offset > 0 && position.pixels <= position.minScrollExtent) ? 0 : super.applyPhysicsToUserOffset(position, offset);
+}
+
+/// Today's name of Allah: the Arabic large, and (not for Arabic readers) its Latin letters and meaning.
+/// A gold edge until opened; tapped, its page.
+class _NameCard extends StatelessWidget {
+  const _NameCard({super.key, required this.index, required this.progress, required this.isNew});
+
+  final int index;
+  final double progress;
+  final bool isNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = names99[index];
+    final ar = context.lang == 'ar';
+    return Glass(
+      progress: progress,
+      edge: isNew ? goldOn(progress) : null,
+      onTap: () {
+        StoreScope.of(context).readName();
+        openName(context, index);
+      },
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 15, color: goldOn(progress)),
+              const SizedBox(width: 6),
+              Text(
+                context.l.namesToday.toUpperCase(),
+                style: TextStyle(color: mutedOn(progress), fontSize: 12, letterSpacing: ar ? 0 : 1.1, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          Text(
+            name.arabic,
+            style: TextStyle(color: inkOn(progress), fontFamily: 'Amiri', fontSize: 40, height: 1.7),
+          ),
+          if (!ar) ...[
+            Text(
+              name.latinIn(context.lang),
+              style: TextStyle(color: mutedOn(progress), fontSize: 15, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              name.meaningIn(context.lang),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: inkOn(progress), fontSize: 17, height: 1.35, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -432,7 +615,7 @@ class _WeatherSheetState extends State<_WeatherSheet> {
                   Text(l.weatherTip(_w), style: TextStyle(color: ink.withValues(alpha: 0.85), fontSize: 16, height: 1.45)),
                   if (_w == Weather.rain) ...[
                     const SizedBox(height: 16),
-                    LightCard(light: rainFor(DateTime.now()), progress: 0, label: l.rainIsMercy, maxLines: 8, onTap: () {}),
+                    LightCard(light: rainFor(Clock.now()), progress: 0, label: l.rainIsMercy, maxLines: 8, onTap: () {}),
                   ],
                 ],
               ),
@@ -451,13 +634,6 @@ class _WeatherSheetState extends State<_WeatherSheet> {
       ),
     );
   }
-}
-
-/// New light found: the first one shown calmly; the rest wait in the collection.
-void showFound(BuildContext context, List<Light> lights) {
-  if (lights.isEmpty || !context.mounted) return;
-  HapticFeedback.lightImpact();
-  showLight(context, lights.first, label: lights.length > 1 ? context.l.lightFoundMore : context.l.lightFound);
 }
 
 /// Shown when the step counter isn't allowed: nothing would move, so say so and offer the switch.
@@ -564,25 +740,34 @@ class _PlaceStatus extends StatelessWidget {
 
   Widget _askOutside(BuildContext context, Store store) {
     final l = context.l;
-    final muted = mutedOn(progress);
+    return _question(_askText(context, store), [(l.yesOutside, () => store.answerAsk(true)), (l.noAtHome, () => store.answerAsk(false))]);
+  }
+
+  /// A quiet question under the light, and its answers: side by side where they fit, one under the
+  /// other where not (long words, large text).
+  Widget _question(String text, List<(String, VoidCallback)> answers) {
     final ink = inkOn(progress);
-    Widget answer(String text, bool outside) => TextButton(
-      style: TextButton.styleFrom(foregroundColor: ink, visualDensity: const VisualDensity(horizontal: -2, vertical: -2)),
-      onPressed: () => store.answerAsk(outside),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
-    );
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            _askText(context, store),
+            text,
             textAlign: TextAlign.center,
-            style: TextStyle(color: muted, fontSize: 13, height: 1.35),
+            style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35),
           ),
         ),
-        // Side by side where they fit, one under the other where not (long words, large text).
-        Wrap(alignment: WrapAlignment.center, children: [answer(l.yesOutside, true), answer(l.noAtHome, false)]),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            for (final (label, onPressed) in answers)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: ink, visualDensity: const VisualDensity(horizontal: -2, vertical: -2)),
+                onPressed: onPressed,
+                child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -607,34 +792,16 @@ class _PlaceStatus extends StatelessWidget {
   /// "At home now? Pin it…": asked once. Pinned, only outdoor walks count; "No thanks", never again.
   Widget _placesHint(BuildContext context, Store store) {
     final l = context.l;
-    final ink = inkOn(progress);
-    Widget answer(String text, VoidCallback onPressed) => TextButton(
-      style: TextButton.styleFrom(foregroundColor: ink, visualDensity: const VisualDensity(horizontal: -2, vertical: -2)),
-      onPressed: onPressed,
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
-    );
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            l.placesHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: mutedOn(progress), fontSize: 13, height: 1.35),
-          ),
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          children: [
-            answer(l.placesHintYes, () async {
-              await showPinPlaceSheet(context); // a place pinned also ends the question
-              if (store.places.all.isNotEmpty) store.setCountOnlyOutdoor(true);
-            }),
-            answer(l.placesHintNo, store.placesHintDone),
-          ],
-        ),
-      ],
-    );
+    return _question(l.placesHint, [
+      (
+        l.placesHintYes,
+        () async {
+          await showPinPlaceSheet(context); // a place pinned also ends the question
+          if (store.places.all.isNotEmpty) store.setCountOnlyOutdoor(true);
+        },
+      ),
+      (l.placesHintNo, store.placesHintDone),
+    ]);
   }
 
   /// What counts here: "Counting anyway", pinning this place, and your usual places in Settings.

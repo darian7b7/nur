@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/hijri.dart';
 import '../core/light.dart';
-import '../core/sun_times.dart';
 import '../dev_tools.dart';
 import '../store.dart';
 import 'location_access.dart';
@@ -14,6 +12,8 @@ import 'night_skies.dart';
 import 'number_field.dart';
 import 'pin_widget_row.dart';
 import 'places_ui.dart';
+import 'prayer_page.dart';
+import 'premium.dart';
 import 'step_access.dart';
 import 'support_ui.dart';
 import 'theme.dart';
@@ -220,6 +220,10 @@ class _SettingsState extends State<_Settings> {
                     children: [
                       toggle(store.countOnlyOutdoor, _onToggleCountOnlyOutdoor, l.onlyOutdoor, l.onlyOutdoorNote),
                       if (store.countOnlyOutdoor) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Text(l.onlyOutdoorHow, style: TextStyle(color: muted, fontSize: 13, height: 1.35)),
+                        ),
                         const PrecisionBanner(),
                         const Padding(padding: EdgeInsets.fromLTRB(8, 0, 8, 12), child: PlacesSection()),
                       ],
@@ -233,41 +237,61 @@ class _SettingsState extends State<_Settings> {
               Column(
                 children: [
                   toggle(store.showPrayerTimes, store.setShowPrayerTimes, l.showPrayerTimes, l.prayerTimesNote),
-                  if (store.showPrayerTimes && store.lat != null && store.lng != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: _PrayerTimes(muted: muted),
+                  if (store.showPrayerTimes && store.lat != null && store.lng != null) ...[
+                    // How they are worked out; tapped, the page to choose and to match the mosque.
+                    ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      title: Text(
+                        l.prayerMethod,
+                        style: const TextStyle(color: cream, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        [
+                          l.prayerSettingsSummary(
+                            prayerMethodName(l, store.prayerMethod.id),
+                            store.asrShadow == 2 ? l.asrHanafi : l.asrMajority,
+                          ),
+                          if (store.prayerAdjust.any((m) => m != 0)) l.prayerMoved,
+                        ].join('\n'),
+                        style: TextStyle(color: muted, height: 1.35),
+                      ),
+                      trailing: Icon(Icons.chevron_right_rounded, color: muted),
+                      onTap: () => openPrayerTimes(context),
                     ),
-                  toggle(store.showHijriDate, store.setShowHijriDate, l.showHijriDate, l.hijriNote),
-                  if (store.showHijriDate)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: Align(alignment: Alignment.centerLeft, child: _HijriDate()),
+                  ],
+                  // The prayer widget: added and coloured on its own page.
+                  ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    title: Text(
+                      l.widgetAppearance,
+                      style: const TextStyle(color: cream, fontWeight: FontWeight.w600),
                     ),
-                  toggle(store.showIshraq, store.setShowIshraq, l.showIshraq, l.ishraqNote),
-                ],
-              ),
-            ),
-            heading(l.widgetAppearance),
-            card(
-              Column(
-                children: [
-                  PinPrayerWidgetRow(ink: cream, muted: muted),
-                  const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 16), child: ThemePicker()),
+                    trailing: Icon(Icons.chevron_right_rounded, color: muted),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _WidgetPage())),
+                  ),
                 ],
               ),
             ),
             // Premium, someday: developer builds only for now (unlocked in Diagnostics). Not translated yet.
-            if (devTools) ...[heading('Night skies · dev'), card(const NightSkyPicker())],
-            heading(l.yourSteps),
+            if (devTools) ...[
+              heading('Premium · dev'),
+              card(const PremiumEntry()),
+              heading('Night skies · dev'),
+              card(const NightSkyPicker()),
+            ],
+            heading(l.permissions),
             card(
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: StepAccess(ink: cream, muted: muted),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  children: [
+                    StepAccess(ink: cream, muted: muted),
+                    const SizedBox(height: 12),
+                    const LocationAccess(),
+                  ],
+                ),
               ),
             ),
-            heading(l.locationTitle),
-            card(Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: const LocationAccess())),
             heading(l.helpAndContact),
             const RepaintBoundary(child: SupportSection()),
             heading(l.aboutNur),
@@ -318,68 +342,6 @@ String _reminderText(BuildContext context, Store store) {
   };
 }
 
-/// Today's prayer times, the angels' note, and the Ishrāq line when chosen.
-class _PrayerTimes extends StatelessWidget {
-  const _PrayerTimes({required this.muted});
-
-  final Color muted;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = StoreScope.of(context);
-    final l = context.l;
-    final t = store.todaySunTimes;
-    if (t == null) return const SizedBox.shrink();
-    Widget row(String name, DateTime at) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(name, style: const TextStyle(color: cream)),
-          ),
-          Text(
-            hhmm(at),
-            style: const TextStyle(color: gold, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-    final note = TextStyle(color: muted, fontSize: 12, height: 1.35);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        row(l.prayerFajr, t.fajr),
-        row(l.prayerSunrise, t.sunrise),
-        row(l.prayerDhuhr, t.dhuhr),
-        row(l.prayerAsr, t.asr),
-        row(l.prayerMaghrib, t.maghrib),
-        row(l.prayerIsha, t.isha),
-        const SizedBox(height: 8),
-        Text(l.angelsNote, style: note),
-        if (store.showIshraq) ...[
-          const SizedBox(height: 6),
-          // Ishrāq: from Fajr until a quarter of an hour after sunrise.
-          Text(l.ishraqLine(hhmm(t.fajr), hhmm(t.sunrise.add(const Duration(minutes: 15)))), style: note),
-        ],
-      ],
-    );
-  }
-}
-
-/// "28 Jumada al-thani 1448".
-class _HijriDate extends StatelessWidget {
-  const _HijriDate();
-
-  @override
-  Widget build(BuildContext context) {
-    final h = hijriDate(DateTime.now());
-    return Text(
-      '${h.day} ${hijriMonthName(h.month, context.lang)} ${h.year}',
-      style: const TextStyle(color: cream, fontWeight: FontWeight.w700),
-    );
-  }
-}
-
 /// Your height, for the length of a step: a slider, and a box to type it in (130 to 210 cm).
 class HeightPicker extends StatelessWidget {
   const HeightPicker({super.key, required this.ink, required this.muted});
@@ -390,7 +352,7 @@ class HeightPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final height = (store.strideCm / 0.415).round();
+    final height = heightFor(store.strideCm);
     return Row(
       children: [
         Expanded(
@@ -422,4 +384,27 @@ class HeightPicker extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The prayer widget: add it to the home screen, and its colours.
+class _WidgetPage extends StatelessWidget {
+  const _WidgetPage();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.l.widgetAppearance)),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: const [
+        SheetCard(
+          child: Column(
+            children: [
+              PinPrayerWidgetRow(ink: cream, muted: creamMuted),
+              Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 16), child: ThemePicker()),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

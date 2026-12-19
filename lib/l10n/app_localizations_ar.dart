@@ -88,9 +88,6 @@ class LAr extends L {
   String get lightFound => 'وجدت نورًا';
 
   @override
-  String get lightFoundMore => 'وجدت نورًا · والمزيد في مجموعتك';
-
-  @override
   String get weatherQuestion => 'كيف الجو في الخارج؟';
 
   @override
@@ -315,9 +312,6 @@ class LAr extends L {
   }
 
   @override
-  String get yourSteps => 'خطواتك';
-
-  @override
   String get dailyReminder => 'تذكير يومي بالمشي';
 
   @override
@@ -379,6 +373,76 @@ class LAr extends L {
 
   @override
   String get yourLight => 'نورك';
+
+  @override
+  String get namesOfAllah => 'أسماء الله الحسنى';
+
+  @override
+  String get namesOrder => 'بترتيب جامع الترمذي ٣٥٠٧';
+
+  @override
+  String get namesAbout => 'عن الأسماء التسعة والتسعين';
+
+  @override
+  String get namesAboutHadith =>
+      'الحديث الذي فيه أن لله تسعة وتسعين اسمًا من أحصاها دخل الجنة صحيح: في صحيح البخاري ٢٧٣٦ وصحيح مسلم ٢٦٧٧.';
+
+  @override
+  String get namesAboutList =>
+      'أما سرد الأسماء نفسه فليس من كلام النبي ﷺ، وإنما جاء في جامع الترمذي ٣٥٠٧، ورأى كثير من أهل الحديث، ومنهم ابن حجر، أنه مُدرج من بعض الرواة. وقد جمع العلماء الأسماء من القرآن والسنة، وتختلف قوائمهم قليلًا. ونور يتبع قائمة الترمذي، وهي التي عليها أكثر الكتب.';
+
+  @override
+  String get namesAboutMore =>
+      'وأسماء الله ليست محصورة في هذه التسعة والتسعين. قال النووي إن العلماء اتفقوا على أن هذا الحديث ليس فيه حصر لأسمائه سبحانه، وإنما المقصود الإخبار عن ثواب هذه. وليس في هذا العالم شيء يشبهه: ﴿لَيْسَ كَمِثْلِهِۦ شَىْءٌ﴾ (الشورى ١١).';
+
+  @override
+  String get namesReferences => 'المراجع';
+
+  @override
+  String get namesRefIbnHajar => 'ابن حجر، فتح الباري';
+
+  @override
+  String get namesRefNawawi => 'النووي، شرح صحيح مسلم';
+
+  @override
+  String get namesToday => 'اسم اليوم';
+
+  @override
+  String namesProgress(int count) {
+    return '$count من ٩٩ · اسم جديد كل يوم';
+  }
+
+  @override
+  String namesShowVerses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'اعرض الآيات الـ$count',
+      few: 'اعرض الآيات الـ$count',
+      two: 'اعرض الآيتين',
+      one: 'اعرض الآية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get namesShowHadith => 'اعرض الحديث';
+
+  @override
+  String get namesNotInQuran =>
+      'لم يرد هذا الاسم بلفظه في القرآن، وورد في سرد الأسماء عند الترمذي.';
+
+  @override
+  String get namesByMeaning =>
+      'لم يرد هذا الاسم بلفظه في القرآن، وفي هذه الآيات معناه منسوبًا إلى الله بلفظ من جذره.';
+
+  @override
+  String get namesAllahVerses =>
+      'يُذكر اسم الله في القرآن كله، وهذه الآيات التي فيها: «أنا الله» و«هو الله».';
+
+  @override
+  String get namesHadithByMeaning =>
+      'وفي هذا الحديث معناه منسوبًا إلى الله بلفظ من جذره.';
 
   @override
   String foundOf(String count, String total) {
@@ -467,6 +531,83 @@ class LAr extends L {
       'اضغط مطولًا على الشاشة الرئيسية، ثم على «الودجات»، ثم اختر Nūr.';
 
   @override
+  String get prayerMethod => 'طريقة الحساب';
+
+  @override
+  String get prayerForArea => 'مختارة لمنطقتك';
+
+  @override
+  String get prayerOtherMethods => 'طرق أخرى';
+
+  @override
+  String get prayerMethodMwl => 'رابطة العالم الإسلامي';
+
+  @override
+  String get prayerMethodIsna => 'الجمعية الإسلامية لأمريكا الشمالية';
+
+  @override
+  String get prayerMethodEgypt => 'الهيئة المصرية العامة للمساحة';
+
+  @override
+  String get prayerMethodMakkah => 'أم القرى، مكة المكرمة';
+
+  @override
+  String get prayerMethodKarachi => 'جامعة العلوم الإسلامية، كراتشي';
+
+  @override
+  String get prayerMethodTurkey => 'رئاسة الشؤون الدينية، تركيا';
+
+  @override
+  String get prayerMethodDubai => 'دبي';
+
+  @override
+  String get prayerMethodQatar => 'قطر';
+
+  @override
+  String get prayerMethodKuwait => 'الكويت';
+
+  @override
+  String get prayerMethodSeasia => 'إندونيسيا، ماليزيا، سنغافورة';
+
+  @override
+  String get asrMajority => 'الشافعية والمالكية والحنابلة';
+
+  @override
+  String get asrMajorityNote => 'حين يصير ظل الشيء مثله';
+
+  @override
+  String get asrHanafi => 'الحنفية';
+
+  @override
+  String get asrHanafiNote => 'حين يصير ظل الشيء مثليه';
+
+  @override
+  String get prayerTapToMove => 'اضغط على الوقت لتعديله حسب مسجدك.';
+
+  @override
+  String get prayerFromSunnah => 'من السنة';
+
+  @override
+  String prayerMinutes(String minutes) {
+    return '$minutes د';
+  }
+
+  @override
+  String get prayerReset => 'العودة إلى الأوقات المحسوبة';
+
+  @override
+  String get prayerCalculated =>
+      'محسوبة على هاتفك لمكانك. جدول مسجدك هو المقدَّم.';
+
+  @override
+  String prayerSettingsSummary(String method, String asr) {
+    return '$method · العصر: $asr';
+  }
+
+  @override
+  String get prayerMoved => 'أوقات معدّلة حسب مسجدك';
+
+  @override
   String get prayerFajr => 'الفجر';
 
   @override
@@ -503,6 +644,39 @@ class LAr extends L {
   String get qiblaTurn => 'استدر حتى يشير السهم إلى الأعلى مباشرة.';
 
   @override
+  String get qiblaCalibrate => 'معايرة البوصلة';
+
+  @override
+  String get qiblaCalibrateHow =>
+      'أمسك هاتفك أمامك. أمِله إلى الأمام والخلف، ثم إلى اليمين واليسار، ثم أمسكه مستويًا وأدِره دورة كاملة. ببطء، مرتين.';
+
+  @override
+  String get qiblaCalibrateAway =>
+      'افعل ذلك بعيدًا عن المعادن والأجهزة الإلكترونية، بعد إخراج الهاتف من أي غطاء أو حامل مغناطيسي.';
+
+  @override
+  String get qiblaMagnetTitle => 'البوصلة مضطربة هنا';
+
+  @override
+  String get qiblaMagnet =>
+      'الحديد في الجدران والأرضيات، أو سيارة، أو أثاث معدني، أو غطاء أو حامل مغناطيسي، أو أجهزة إلكترونية قريبة، كلها تُضلّل البوصلة. جرّب مكانًا آخر، قرب نافذة أو في الخارج، بعد إخراج الهاتف من أي غطاء مغناطيسي.';
+
+  @override
+  String get qiblaAccuracyLow => 'دقة البوصلة: منخفضة';
+
+  @override
+  String get qiblaAccuracyMedium => 'دقة البوصلة: متوسطة';
+
+  @override
+  String get qiblaAccuracyHigh => 'دقة البوصلة: عالية';
+
+  @override
+  String get qiblaReady => 'البوصلة جاهزة.';
+
+  @override
+  String get qiblaCheck => 'هل يبدو السهم خاطئًا؟ عايِر البوصلة';
+
+  @override
   String get qiblaNoCompass =>
       'لا يحتوي هذا الهاتف على حساس بوصلة، فلا يمكن لنور تحديد الاتجاه من هنا.';
 
@@ -516,6 +690,9 @@ class LAr extends L {
   String get locationTitle => 'الموقع';
 
   @override
+  String get permissions => 'الأذونات';
+
+  @override
   String get locationAllowed =>
       'مسموح بها. يمكنك إيقافها في أي وقت من إعدادات هاتفك.';
 
@@ -525,7 +702,7 @@ class LAr extends L {
 
   @override
   String get locationWhy =>
-      'موقعك التقريبي، لمواقيت الصلاة أدناه والقبلة وتذكير الظهر. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. ويستخدمه أيضًا «احتساب التمشية في الخارج فقط» ليتحقق مما إذا كنت في أحد أماكنك. متوقف إلا أن تسمح به هنا.';
+      'موقعك التقريبي، لمواقيت الصلاة أدناه والقبلة وتذكير الظهر، ولتظهر الشمس والقمر في السماء حيث هما فعلًا. في السفر تتبعك عبر المكان الذي يعرفه هاتفك أصلًا، دون تتبّعك. لا يُحفَظ إلا المكان الحالي، على هذا الهاتف. ويستخدمه أيضًا «احتساب التمشية في الخارج فقط» ليتحقق مما إذا كنت في أحد أماكنك. متوقف إلا أن تسمح به هنا.';
 
   @override
   String get locationWhyQibla =>
@@ -554,7 +731,7 @@ class LAr extends L {
 
   @override
   String get prayerTimesNote =>
-      'محسوبة من موقعك، لا مُنزَّلة: على طريقة الشافعي المعتادة لحساب العصر. ليست بديلًا عن توقيت موثّق في بلدك.';
+      'تُحسب على هاتفك لمكانك دون تنزيل أي شيء. اختر طريقة الحساب ووقت العصر، أو عدّل الأوقات حسب مسجدك.';
 
   @override
   String get prayerLocationNote =>
@@ -584,23 +761,32 @@ class LAr extends L {
       'الفجر والعصر أيضًا، كما جاء في الحديث، وقت تعاقب ملائكة الليل وملائكة النهار (صحيح مسلم ٦٣٢).';
 
   @override
-  String ishraqLine(String from, String to) {
-    return 'بعد الفجر إلى طلوع الشمس ($from–$to): اجلس في الذكر، ثم صلِّ ركعتين — ففي الحديث: أجر حجة وعمرة تامتين (جامع الترمذي ٥٨٦، حسن).';
+  String sunnahAfterFajr(String times) {
+    return 'بعد الفجر · $times';
   }
 
   @override
-  String get showHijriDate => 'إظهار التاريخ الهجري اليوم';
+  String get sunnahAfterFajrHadith =>
+      'عَنْ جَابِرِ بْنِ سَمُرَةَ، أَنَّ النَّبِيَّ صلى الله عليه وسلم كَانَ إِذَا صَلَّى الْفَجْرَ جَلَسَ فِي مُصَلاَّهُ حَتَّى تَطْلُعَ الشَّمْسُ حَسَنًا';
+
+  @override
+  String get sunnahAfterFajrSource => 'صحيح مسلم ٦٧٠';
+
+  @override
+  String sunnahDuha(String from) {
+    return 'صلاة الضحى · من $from';
+  }
+
+  @override
+  String get sunnahDuhaHadith =>
+      'عَنْ أَبِي هُرَيْرَةَ ـ رضى الله عنه ـ قَالَ أَوْصَانِي خَلِيلِي صلى الله عليه وسلم بِثَلاَثٍ صِيَامِ ثَلاَثَةِ أَيَّامٍ مِنْ كُلِّ شَهْرٍ، وَرَكْعَتَىِ الضُّحَى، وَأَنْ أُوتِرَ قَبْلَ أَنْ أَنَامَ';
+
+  @override
+  String get sunnahDuhaSource => 'صحيح البخاري ١٩٨١ · صحيح مسلم ٧٢١';
 
   @override
   String get hijriNote =>
       'التقويم الهجري المحسوب (المدني). قد يختلف بيوم عن إعلان رؤية الهلال في مسجدك — هذا طبيعي، ولا يعني خطأ هنا.';
-
-  @override
-  String get showIshraq => 'إظهار تنبيه الإشراق';
-
-  @override
-  String get ishraqNote =>
-      'سطر صغير تحت أوقات الصلاة: ابقَ جالسًا في الذكر بعد الفجر حتى طلوع الشمس، ثم صلِّ ركعتين.';
 
   @override
   String get widgetAppearance => 'مظهر الودجت';
@@ -624,6 +810,27 @@ class LAr extends L {
   String get themePlain => 'بسيط';
 
   @override
+  String get themeDawn => 'فجري';
+
+  @override
+  String get themeOasis => 'واحة';
+
+  @override
+  String get themeLantern => 'فانوس';
+
+  @override
+  String get themeDune => 'كثبان';
+
+  @override
+  String get themeBosphorus => 'البوسفور';
+
+  @override
+  String get themeRose => 'وردي';
+
+  @override
+  String get themeOwn => 'ألوانك';
+
+  @override
   String get nextPrayerCaps => 'الصلاة القادمة';
 
   @override
@@ -631,7 +838,11 @@ class LAr extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'عندما تكون في مكان حدّدته، لا يزال نور يحصي خطواتك ولكنه لا يحتسبها ضمن تمشية اليوم. ولمعرفة ذلك يتحقق من موقعك الدقيق ما دام مفتوحًا، ويرسل إليه أندرويد متى مشيت وهو مغلق. تبقى أماكنك وبيانات مشيك على هذا الهاتف ويمكن حذفها في أي وقت.';
+      'الخطوات في الأماكن التي حدّدتها لا تُحتسب ضمن تمشية اليوم.';
+
+  @override
+  String get onlyOutdoorHow =>
+      'يظل نور يحصيها، لكن لا يحتسبها ضمن التمشية. ولمعرفة ذلك يتحقق من موقعك الدقيق ما دام مفتوحًا، ويرسل إليه أندرويد متى مشيت وهو مغلق. تبقى أماكنك وبيانات مشيك على هذا الهاتف ويمكن حذفها في أي وقت.';
 
   @override
   String get placesNote =>
@@ -783,10 +994,17 @@ class LAr extends L {
   String get noteQuran => 'ترجمة المعنى (Saheeh International).';
 
   @override
+  String get noteQuranEnglish =>
+      'ترجمة المعنى بالإنجليزية (Saheeh International).';
+
+  @override
   String get noteSunnah => 'ترجمة المعنى (sunnah.com).';
 
   @override
   String get noteSunnahEnglish => 'ترجمة المعنى (sunnah.com).';
+
+  @override
+  String get noteHadeethEnc => 'ترجمة المعنى (hadeethenc.com).';
 
   @override
   String get noteRussian =>
@@ -796,4 +1014,42 @@ class LAr extends L {
   String lastThird(String fajr) {
     return 'إنه الثلث الأخير من الليل، حتى $fajr — يراه كثيرون أقرب وقت لإجابة الدعاء (صحيح مسلم ٧٥٨).';
   }
+
+  @override
+  String get share => 'مشاركة';
+
+  @override
+  String get setAsWallpaper => 'تعيين كخلفية';
+
+  @override
+  String get wallpaperWhere => 'تعيين الخلفية على';
+
+  @override
+  String get wallpaperHome => 'الشاشة الرئيسية';
+
+  @override
+  String get wallpaperLock => 'شاشة القفل';
+
+  @override
+  String get wallpaperBoth => 'الشاشة الرئيسية وشاشة القفل';
+
+  @override
+  String get wallpaperSet => 'تم تعيين الخلفية';
+
+  @override
+  String get wallpaperFailed => 'تعذّر تعيين الخلفية.';
+
+  @override
+  String get shareFailed => 'تعذّر فتح المشاركة.';
+
+  @override
+  String get swipeForLights => 'اسحب لترى النور الذي وجدته';
+
+  @override
+  String cardFoundAgainAt(String distance) {
+    return 'وجدته مرة أخرى اليوم عند $distance';
+  }
+
+  @override
+  String get lightFoundAgain => 'وجدت نورًا مرة أخرى';
 }

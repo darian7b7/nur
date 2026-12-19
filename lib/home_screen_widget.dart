@@ -22,7 +22,9 @@ abstract class HomeScreenWidget {
   });
 
   /// The prayer times widget. [rows] are the five prayers as (name, "05:59"), [at] when they are;
-  /// the widget counts down to the next one itself, using [countdownFormat].
+  /// the widget counts down to the next one itself, using [countdownFormat]. [params] is how they
+  /// are worked out (method, Asr, the user's minutes; PrayerParams.parse in PrayerTimes.kt), for the
+  /// widget and the alarms while Nūr is closed.
   Future<void> updatePrayerTimes({
     required WidgetAppearance appearance,
     required List<DateTime> at,
@@ -35,6 +37,7 @@ abstract class HomeScreenWidget {
     required String nowCaption,
     required String offText,
     required bool on,
+    required String params,
     required List<(String, String)> rows,
     required bool rtl,
     required DateTime? tomorrowFajr,
@@ -45,6 +48,9 @@ abstract class HomeScreenWidget {
 
   /// Asks the launcher to add the prayer times widget; false if it can't.
   Future<bool> pinPrayerWidget();
+
+  /// The prayer times widget tapped: Nūr opened from it, or brought to the front by it.
+  Stream<void> get prayerWidgetTapped;
 }
 
 class RealHomeScreenWidget implements HomeScreenWidget {
@@ -98,6 +104,7 @@ class RealHomeScreenWidget implements HomeScreenWidget {
     required String nowCaption,
     required String offText,
     required bool on,
+    required String params,
     required List<(String, String)> rows,
     required bool rtl,
     required DateTime? tomorrowFajr,
@@ -120,6 +127,7 @@ class RealHomeScreenWidget implements HomeScreenWidget {
       await HomeWidget.saveWidgetData<int>('prayerTomorrowFajrAt', tomorrowFajr?.millisecondsSinceEpoch ?? -1);
       await HomeWidget.saveWidgetData<String>('prayerLat', lat?.toString() ?? '');
       await HomeWidget.saveWidgetData<String>('prayerLng', lng?.toString() ?? '');
+      await HomeWidget.saveWidgetData<String>('prayerParams', params);
       await HomeWidget.saveWidgetData<String>('prayerLabelDhuhr', dhuhrLabel);
       await HomeWidget.saveWidgetData<String>('prayerLabelJumuah', jumuahLabel);
       await HomeWidget.updateWidget(name: 'NurPrayerWidget', qualifiedAndroidName: 'com.darian.nur.NurPrayerWidgetProvider');
@@ -133,6 +141,17 @@ class RealHomeScreenWidget implements HomeScreenWidget {
 
   @override
   Future<bool> pinPrayerWidget() => _ask('pinPrayerWidget', 'request a widget pin');
+
+  @override
+  Stream<void> get prayerWidgetTapped async* {
+    bool prayer(Uri? uri) => uri?.scheme == 'nur' && uri?.host == 'prayer';
+    try {
+      if (prayer(await HomeWidget.initiallyLaunchedFromHomeWidget())) yield null;
+      yield* HomeWidget.widgetClicked.where(prayer).map((_) {});
+    } catch (e) {
+      debugPrint('Could not tell whether the prayer widget was tapped: $e');
+    }
+  }
 
   Future<bool> _ask(String method, String what) async {
     try {

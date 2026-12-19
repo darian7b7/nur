@@ -11,15 +11,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'clock.dart';
 import 'core/home_habits.dart';
 import 'core/light.dart';
+import 'core/names.dart';
 import 'core/qibla.dart';
 import 'core/sun_times.dart';
 import 'core/walk_timeline.dart';
 import 'core/widget_theme.dart';
 import 'credit_log.dart';
+import 'dev_tools.dart';
 import 'home_screen_widget.dart';
 import 'location.dart';
 import 'place_gate.dart';
 import 'places.dart';
+import 'premium.dart';
 import 'l10n/app_localizations.dart';
 import 'reminder.dart';
 import 'steps.dart';
@@ -47,6 +50,7 @@ class Store extends ChangeNotifier with _Steps {
     } catch (e) {
       debugPrint('Could not read saved data: $e'); // damaged: start fresh rather than crash
     }
+    unawaited(_readTimeZone());
   }
 
   static const _key = 'nur.v1';
@@ -102,12 +106,63 @@ class Store extends ChangeNotifier with _Steps {
   }
 
   /// Today's prayer times where you are, or null without a place.
-  PrayerTimes? get todaySunTimes => _prayerTimesOn(Clock.now());
+  PrayerTimes? get todaySunTimes => prayerTimesWith(Clock.now());
 
-  /// [day]'s prayer times where you are, or null without a place.
-  PrayerTimes? _prayerTimesOn(DateTime day) {
+  /// [day]'s prayer times where you are as chosen, or by [method] and [asr] instead (to show what
+  /// another choice would give); null without a place.
+  PrayerTimes? prayerTimesWith(DateTime day, {PrayerMethod? method, int? asr}) {
     final (la, ln) = (lat, lng);
-    return la == null || ln == null ? null : prayerTimesFor(day, la, ln);
+    if (la == null || ln == null) return null;
+    return prayerTimesFor(day, la, ln, method: method ?? prayerMethod, asr: asr ?? asrShadow, adjust: prayerAdjust);
+  }
+
+  /// The calculation method chosen, or null: the one for the area ([prayerMethod]).
+  String? prayerMethodId;
+
+  /// The phone's time zone ("Europe/Istanbul"), for the method of the area; null if unknown.
+  String? timeZoneId;
+
+  /// Asr when a shadow is once (the Shafi'i, Maliki and Hanbali schools) or twice (Hanafi) its length.
+  int asrShadow = 1;
+
+  /// Minutes added to Fajr, Dhuhr, Asr, Maghrib and Isha, to match the mosque.
+  List<int> prayerAdjust = const [0, 0, 0, 0, 0];
+
+  /// The method the times use: the one chosen, else the area's.
+  PrayerMethod get prayerMethod => prayerMethods.where((m) => m.id == prayerMethodId).firstOrNull ?? methodForArea(timeZoneId, lat, lng);
+
+  /// The method chosen ([id]), or null for the area's.
+  void setPrayerMethod(String? id) {
+    prayerMethodId = prayerMethods.any((m) => m.id == id) ? id : null;
+    _save();
+  }
+
+  void setAsrShadow(int shadow) {
+    asrShadow = shadow == 2 ? 2 : 1;
+    _save();
+  }
+
+  /// [prayer] (0 Fajr … 4 Isha) moved to [minutes] (within an hour either way).
+  void setPrayerAdjust(int prayer, int minutes) {
+    prayerAdjust = [for (final (i, m) in prayerAdjust.indexed) i == prayer ? minutes.clamp(-60, 60) : m];
+    _save();
+  }
+
+  void resetPrayerAdjust() {
+    prayerAdjust = const [0, 0, 0, 0, 0];
+    _save();
+  }
+
+  /// The phone's time zone, again (Nūr opened, or back in front: it may have travelled).
+  Future<void> _readTimeZone() async {
+    final zone = await location.timeZone();
+    if (zone == timeZoneId) return;
+    timeZoneId = zone;
+    if (prayerMethodId == null) {
+      _lastPrayerWidgetPush = null;
+      _pushPrayerWidgetUpdate();
+      notifyListeners();
+    }
   }
 
   /// When Nūr first saw this part of the day (fajr, duha, asr, maghrib, night) today, and the steps then.
@@ -177,10 +232,6 @@ class Store extends ChangeNotifier with _Steps {
   int remindAt = 17 * 60;
   bool remindAfterDawn = false;
 
-  /// Under the prayer times: today's Hijri date, and the Ishrāq line.
-  bool showHijriDate = false;
-  bool showIshraq = false;
-
   /// Metres walked each day: day key → metres (the most seen that day).
   @override
   Map<String, int> days = {};
@@ -188,16 +239,70 @@ class Store extends ChangeNotifier with _Steps {
   /// Lights found: id → the day first found.
   Map<String, String> found = {};
 
+  /// Lights found again today (found first on an earlier day, on today's path again): id → today, so
+  /// each comes once a day.
+  Map<String, String> foundAgain = {};
+
+  /// Lights found today for the first time and not opened yet (ids), and the day they are of: Today's
+  /// card has a gold edge while it shows one. Nothing opens by itself.
+  List<String> newLights = const [];
+  String? newLightsDay;
+
+  /// [l] was found today for the first time and not opened yet.
+  bool isNew(Light l) => newLightsDay == _today && newLights.contains(l.id);
+
+  /// [lights] were just found for the first time: new until opened.
+  void _markNew(Iterable<Light> lights) {
+    final today = _today;
+    final kept = newLightsDay == today ? newLights : const <String>[];
+    newLights = [
+      ...kept,
+      for (final l in lights)
+        if (!kept.contains(l.id)) l.id,
+    ];
+    newLightsDay = today;
+  }
+
+  /// The names of Allah met, one on each day you reach your full light (not on a hard day), in their
+  /// order: the days they came. After the 99th they come again from the first.
+  List<String> nameDays = const [];
+  String? nameReadOn;
+
+  /// How many of the 99 names you have met.
+  int get namesMet => min(nameDays.length, names99.length);
+
+  /// Today's name, its index in names99: once today's full light is reached.
+  int? get nameToday => nameDays.isNotEmpty && nameDays.last == _today ? (nameDays.length - 1) % names99.length : null;
+
+  /// Today's name is new: not opened yet (Today's card has a gold edge).
+  bool get isNewName => nameToday != null && nameReadOn != _today;
+
+  /// Today's name was opened.
+  void readName() {
+    if (!isNewName) return;
+    nameReadOn = _today;
+    _save();
+  }
+
+  /// [l] was opened: no longer new.
+  void opened(Light l) {
+    if (!newLights.contains(l.id)) return;
+    newLights = [...newLights.where((id) => id != l.id)];
+    _save();
+  }
+
+  /// [l] was found first on an earlier day: found today, it is found again.
+  bool foundBefore(Light l) => found[l.id] != null && found[l.id] != _today;
+
   /// Today was marked a hard day: the goal is just to step outside.
   String? hardDayOn;
 
   /// The prayer times on Today and on their widget (needs a location).
   bool showPrayerTimes = false;
 
-  /// Developer builds only (dev_tools.dart): the night sky chosen for Today (null: Nūr's own sky), and
-  /// premium unlocked by hand, to try what will be bought later. Off again: Today shows Nūr's sky.
-  String? nightSky;
-  bool premiumUnlocked = false;
+  /// Developer builds only (dev_tools.dart): what was bought (premium.dart: product id → the day), to
+  /// try what will be sold later. Given up again: the widgets show the Night theme; the choices are kept.
+  Map<String, String> owned = {};
 
   /// The widgets' look: a theme from widgetThemes, how see-through the background and the panel are,
   /// and the custom theme's own colours.
@@ -226,6 +331,10 @@ class Store extends ChangeNotifier with _Steps {
   /// How long Today shows many metres counting up; how soon a place check that found no fix tries again.
   static Duration justAddedShownFor = const Duration(seconds: 4);
   static Duration noFixRetryDelay = const Duration(seconds: 2);
+
+  /// The longest a place check may look for a fix (it follows the phone's position for 90 seconds at
+  /// most): past it, no fix. One the phone never answers can't hold up every later check.
+  static Duration placeCheckLimit = const Duration(minutes: 2);
 
   static String dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -298,15 +407,31 @@ class Store extends ChangeNotifier with _Steps {
   List<Light> setTodaySteps(int n) {
     final m = metresFor(n, strideCm);
     if (m > todayMetres || placeFilterLive) days = {...days, _today: m};
+    final today = _today;
+    final onPath = [
+      ...foundToday(todayMetres, Clock.now(), goal, seenBefore),
+      if (isHardDay && todayMetres >= hardDayMetres) hardDayFor(Clock.now()),
+    ];
     final fresh = <Light>[
-      for (final l in [
-        ...foundToday(todayMetres, Clock.now(), goal, seenBefore),
-        ...foundLong(totalKm),
-        if (isHardDay && todayMetres >= hardDayMetres) hardDayFor(Clock.now()),
-      ])
+      for (final l in [...onPath, ...foundLong(totalKm)])
         if (!found.containsKey(l.id)) l,
     ];
-    if (fresh.isNotEmpty) found = {...found, for (final l in fresh) l.id: _today};
+    // Found on an earlier day, on today's path again: found again, once today (the long path's, once).
+    final again = [
+      for (final l in onPath)
+        if (foundBefore(l) && foundAgain[l.id] != today) l,
+    ];
+    if (fresh.isNotEmpty) found = {...found, for (final l in fresh) l.id: today};
+    if (again.isNotEmpty) {
+      foundAgain = {
+        for (final e in foundAgain.entries)
+          if (e.value == today) e.key: e.value,
+        for (final l in again) l.id: today,
+      };
+    }
+    if (fresh.isNotEmpty) _markNew(fresh); // found again: not new
+    fresh.addAll(again);
+    if (!isHardDay && todayMetres >= goal && (nameDays.isEmpty || nameDays.last != today)) nameDays = [...nameDays, today];
     if (placesHintDay == null && _placesHintDue) placesHintDay = _today;
     _save();
     return fresh;
@@ -320,9 +445,12 @@ class Store extends ChangeNotifier with _Steps {
     _save();
   }
 
-  void setHardDay(bool on) {
+  /// On: today's goal is just outside the door. Walked that far already, its light is found now (returned).
+  List<Light> setHardDay(bool on) {
     hardDayOn = on ? _today : null;
-    _save();
+    final fresh = setTodaySteps(stepsForGoal);
+    notifyListeners();
+    return fresh;
   }
 
   void setGoal(int metres) {
@@ -358,29 +486,33 @@ class Store extends ChangeNotifier with _Steps {
     await planReminder();
   }
 
-  void setShowHijriDate(bool on) {
-    showHijriDate = on;
-    _save();
+  /// [p] is yours: bought, or in Everything; Everything also with all three of the others. Never in a
+  /// Google Play build (devTools is off there).
+  bool owns(Product p) =>
+      devTools &&
+      (owned.containsKey(p.id) ||
+          owned.containsKey(Product.all.id) ||
+          p == Product.all && singleProducts.every((q) => owned.containsKey(q.id)));
+
+  /// Everything is yours: the supporter mark beside Nūr's name.
+  bool get supporter => owns(Product.all);
+
+  /// The day you became a supporter: Everything bought, or the set completed.
+  DateTime? get supporterSince {
+    if (!supporter) return null;
+    final set = singleProducts.every((q) => owned.containsKey(q.id)) ? ([for (final q in singleProducts) owned[q.id]!]..sort()).last : null;
+    final day = [?owned[Product.all.id], ?set].reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+    return DateTime.tryParse(day);
   }
 
-  void setShowIshraq(bool on) {
-    showIshraq = on;
-    _save();
-  }
-
-  void setNightSky(String? id) {
-    nightSky = id;
-    _save();
-  }
-
-  void setPremiumUnlocked(bool on) {
-    premiumUnlocked = on;
+  void setOwned(Product p, bool on) {
+    on ? owned.putIfAbsent(p.id, () => _today) : owned.remove(p.id);
     _save();
   }
 
   /// When the reminder comes today (minutes of the day): 10 minutes after Dhuhr, or [remindAt].
   int remindAtNow([DateTime? now]) {
-    final dhuhr = remindAfterDawn ? _prayerTimesOn(now ?? Clock.now())?.dhuhr : null;
+    final dhuhr = remindAfterDawn ? prayerTimesWith(now ?? Clock.now())?.dhuhr : null;
     if (dhuhr == null) return remindAt;
     return (dhuhr.hour * 60 + dhuhr.minute + 10) % (24 * 60);
   }
@@ -419,8 +551,15 @@ class Store extends ChangeNotifier with _Steps {
     }
   }
 
+  /// The widgets' theme as shown: a premium one, or your own colours, only while it is yours.
+  String get widgetThemeShown {
+    final t = widgetThemeById(widgetThemeId);
+    final yours = t.custom ? owns(Product.custom) : !t.premium || owns(Product.colours);
+    return yours ? widgetThemeId : 'night';
+  }
+
   WidgetAppearance get _widgetAppearance => resolveWidgetAppearance(
-    widgetThemeId,
+    widgetThemeShown,
     customBg: customWidgetBackground,
     customFont: customWidgetFont,
     customPanel: customWidgetPanel,
@@ -432,6 +571,14 @@ class Store extends ChangeNotifier with _Steps {
     if (theme != null) widgetThemeId = theme;
     widgetBackgroundOpacity = backgroundOpacity ?? widgetBackgroundOpacity;
     widgetPanelOpacity = panelOpacity ?? widgetPanelOpacity;
+    _save();
+  }
+
+  /// Your own colours for the widgets (ARGB); null keeps one as it is.
+  void setCustomWidgetColours({int? background, int? panel, int? font}) {
+    customWidgetBackground = background ?? customWidgetBackground;
+    customWidgetPanel = panel ?? customWidgetPanel;
+    customWidgetFont = font ?? customWidgetFont;
     _save();
   }
 
@@ -489,11 +636,20 @@ class Store extends ChangeNotifier with _Steps {
   }
 
   /// When travelling, the kept place follows: from the place the phone already knows, or a new fix
-  /// after a change of time zone. Without tracking: only this one place is kept.
+  /// after a change of time zone. Without tracking: only this one place is kept. No place yet, but
+  /// location allowed (for your places, say): the place the phone already knows, if it is from the
+  /// last day and good to 5 km, so the sky shows the real sun and moon without turning on the prayer
+  /// times. No new fix for that: it could bring up Android's "turn on location" each time Nūr opens.
   @override
   Future<void> followLocation() async {
-    if (lat == null || !await location.allowed()) return;
+    if (!await location.allowed()) return;
     final last = await location.lastKnown();
+    if (lat == null) {
+      if (last != null && last.accuracyM <= 5000 && Clock.now().difference(last.at) <= const Duration(days: 1)) {
+        _setLocation(last.lat, last.lng, last.at);
+      }
+      return;
+    }
     if (last != null && _follow(last.lat, last.lng, last.at, last.accuracyM)) return;
     final zone = _zone;
     if (zone == locationZone) return;
@@ -524,6 +680,7 @@ class Store extends ChangeNotifier with _Steps {
 
   /// The widgets as they are now, at once (Nūr back in front: the day may have turned).
   Future<void> refreshWidgets() async {
+    unawaited(_readTimeZone());
     _lastWidgetPush = null;
     _lastPrayerWidgetPush = null;
     _pushWidgetUpdate();
@@ -554,7 +711,7 @@ class Store extends ChangeNotifier with _Steps {
     final l = lookupL(Locale(lang));
     final appearance = _widgetAppearance;
     final now = Clock.now();
-    final t = showPrayerTimes ? _prayerTimesOn(now) : null;
+    final t = showPrayerTimes ? prayerTimesWith(now) : null;
     var at = const <DateTime>[];
     var rows = const <(String, String)>[];
     DateTime? tomorrowFajr;
@@ -568,11 +725,14 @@ class Store extends ChangeNotifier with _Steps {
         l.prayerIsha,
       ];
       rows = [for (final (i, time) in at.indexed) (names[i], hhmm(time))];
-      tomorrowFajr = _prayerTimesOn(DateTime(now.year, now.month, now.day + 1))?.fajr;
+      tomorrowFajr = prayerTimesWith(DateTime(now.year, now.month, now.day + 1))?.fajr;
     }
     final on = t != null;
+    final m = prayerMethod;
+    final params = [m.fajr, m.isha, m.ishaAfter, m.ramadanIshaAfter, ...m.shift, asrShadow, ...prayerAdjust].join(',');
     final push = (
       on,
+      params,
       rows.map((r) => '${r.$1} ${r.$2}').join(','),
       at.map((a) => a.millisecondsSinceEpoch).join(','),
       tomorrowFajr?.millisecondsSinceEpoch,
@@ -596,12 +756,20 @@ class Store extends ChangeNotifier with _Steps {
       offText: l.prayerWidgetOff,
       on: on,
       rows: rows,
+      params: params,
       rtl: lang == 'ar',
       tomorrowFajr: tomorrowFajr,
     );
   }
 
   /// For testing (Diagnostics): every light found, as of yesterday.
+  /// Developer builds and tests: the first [n] names of Allah met, one a day on the days before today.
+  void debugMeetNames(int n) {
+    final now = Clock.now();
+    nameDays = [for (var i = n; i > 0; i--) dayKey(DateTime(now.year, now.month, now.day - i))];
+    _save();
+  }
+
   void debugFindAll() {
     final now = Clock.now();
     final yesterday = dayKey(DateTime(now.year, now.month, now.day - 1));
@@ -615,6 +783,8 @@ class Store extends ChangeNotifier with _Steps {
   void forgetAll() {
     days = {};
     found = {};
+    foundAgain = {};
+    newLights = const [];
     hardDayOn = null;
     _forgetSteps();
     _save();
@@ -632,15 +802,20 @@ class Store extends ChangeNotifier with _Steps {
         'remind': remind,
         'remindAt': remindAt,
         'remindAfterDawn': remindAfterDawn,
-        'showHijriDate': showHijriDate,
-        'showIshraq': showIshraq,
         'placesHintDay': placesHintDay,
         'days': days,
         'found': found,
+        'foundAgain': foundAgain,
+        'newLights': newLights,
+        'newLightsDay': newLightsDay,
         'hardDayOn': hardDayOn,
+        'nameDays': nameDays,
+        'nameReadOn': nameReadOn,
         'showPrayerTimes': showPrayerTimes,
-        'nightSky': nightSky,
-        'premiumUnlocked': premiumUnlocked,
+        'prayerMethod': prayerMethodId,
+        'asrShadow': asrShadow,
+        'prayerAdjust': prayerAdjust,
+        'owned': owned,
         'widgetThemeId': widgetThemeId,
         'widgetBackgroundOpacity': widgetBackgroundOpacity,
         'widgetPanelOpacity': widgetPanelOpacity,
@@ -673,15 +848,22 @@ class Store extends ChangeNotifier with _Steps {
     remind = j['remind'] as bool? ?? false;
     remindAt = (j['remindAt'] as int? ?? 17 * 60).clamp(0, 24 * 60 - 1);
     remindAfterDawn = j['remindAfterDawn'] as bool? ?? false;
-    showHijriDate = j['showHijriDate'] as bool? ?? false;
-    showIshraq = j['showIshraq'] as bool? ?? false;
     placesHintDay = j['placesHintDay'] as String?;
     days = _map(j['days']);
     found = _map(j['found']);
+    foundAgain = _map(j['foundAgain']);
+    newLights = [...?(j['newLights'] as List?)?.cast<String>()];
+    newLightsDay = j['newLightsDay'] as String?;
     hardDayOn = j['hardDayOn'] as String?;
+    nameDays = [...?(j['nameDays'] as List?)?.cast<String>()];
+    nameReadOn = j['nameReadOn'] as String?;
     showPrayerTimes = j['showPrayerTimes'] as bool? ?? false;
-    nightSky = j['nightSky'] as String?;
-    premiumUnlocked = j['premiumUnlocked'] as bool? ?? false;
+    prayerMethodId = prayerMethods.any((m) => m.id == j['prayerMethod']) ? j['prayerMethod'] as String : null;
+    asrShadow = j['asrShadow'] == 2 ? 2 : 1;
+    final adjust = (j['prayerAdjust'] as List?)?.whereType<num>().map((m) => m.toInt().clamp(-60, 60)).toList();
+    prayerAdjust = adjust?.length == 5 ? adjust! : const [0, 0, 0, 0, 0];
+    owned = _map(j['owned']);
+    if (j['premiumUnlocked'] == true) owned.putIfAbsent(Product.skies.id, () => _today); // the one switch before
     widgetThemeId = widgetThemes.any((t) => t.id == j['widgetThemeId']) ? j['widgetThemeId'] as String : 'night';
     widgetBackgroundOpacity = ((j['widgetBackgroundOpacity'] as num?)?.toDouble() ?? 1).clamp(0.0, 1.0);
     widgetPanelOpacity = ((j['widgetPanelOpacity'] as num?)?.toDouble() ?? 0.6).clamp(0.0, 1.0);

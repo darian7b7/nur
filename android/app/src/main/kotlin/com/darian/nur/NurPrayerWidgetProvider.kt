@@ -3,6 +3,7 @@ package com.darian.nur
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -85,7 +86,8 @@ class NurPrayerWidgetProvider : NurWidget(::render) {
                 }
             }
 
-            val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
+            // Tapped: Nūr opens on its prayer times.
+            val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("nur://prayer"))
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.nur_prayer_widget)
                 views.setOnClickPendingIntent(R.id.nur_prayer_widget_root, open)

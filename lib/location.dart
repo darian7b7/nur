@@ -1,7 +1,8 @@
-// Where you are, roughly: only for the prayer times, the Qibla and your usual places, and only when you
-// allow it. Approximate accuracy; nothing leaves the phone. A fake in tests.
+// Where you are, roughly: only for the prayer times, the Qibla, your usual places and the sun and moon
+// in the sky, and only when you allow it. Approximate accuracy; nothing leaves the phone. A fake in tests.
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
@@ -17,6 +18,9 @@ abstract class LocationSource {
 
   /// Where the phone last knew it was, without asking for a new fix, or null.
   Future<({double accuracyM, DateTime at, double lat, double lng})?> lastKnown();
+
+  /// The phone's time zone ("Europe/Istanbul"), or null: for the prayer times' method of the area.
+  Future<String?> timeZone();
 }
 
 /// Whether [p] lets Nūr read the location (while open, or always).
@@ -24,6 +28,16 @@ bool locationGranted(LocationPermission p) => p == LocationPermission.whileInUse
 
 class PhoneLocation implements LocationSource {
   static const _settings = LocationSettings(accuracy: LocationAccuracy.low);
+
+  @override
+  Future<String?> timeZone() async {
+    try {
+      return await const MethodChannel('nur/zone').invokeMethod<String>('zone');
+    } catch (e) {
+      debugPrint('Could not read the time zone: $e');
+      return null;
+    }
+  }
 
   @override
   Future<bool> allowed() async {

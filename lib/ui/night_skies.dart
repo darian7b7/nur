@@ -1,6 +1,6 @@
-// Twenty-four night skies for Today, drawn in code like Nūr's own sky (no image files), from the
-// design "Night skies for Nūr.html". Premium someday; for now only in developer builds
-// (dev_tools.dart): chosen in Settings, unlocked in Diagnostics.
+// Nineteen night skies, to set as the wallpaper or share with a light you found (share_view.dart),
+// drawn in code like Nūr's own sky (no image files), from the design "Night skies for Nūr.html".
+// Premium someday; for now only in developer builds (dev_tools.dart): unlocked in Diagnostics.
 //
 // Each scene is the design's canvas code, line for line, on a small stand-in for the browser's 2D
 // canvas (_C), with the same seeded random numbers, so every sky looks as it does in the design.
@@ -14,19 +14,28 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../dev_tools.dart';
+import '../premium.dart';
 import '../store.dart';
+import 'premium.dart';
+import 'share_view.dart';
+import 'sky.dart';
 import 'theme.dart';
 
-/// The night sky Today shows: only in developer builds, with premium unlocked, and one chosen.
-NightSky? shownNightSky(Store store) => devTools && store.premiumUnlocked ? nightSkyById(store.nightSky) : null;
-
+/// The night sky Today shows: only in developer builds, with the night skies yours, and one chosen.
 NightSky? nightSkyById(String? id) {
   for (final s in nightSkies) {
     if (s.id == id) return s;
   }
   return null;
 }
+
+/// The skies in the design's order, those left out too (the path, the moonlit terraces, the evening
+/// conjunction, gentle rain and the lighthouse): each sky's seed is its place here.
+const _designOrder = [
+  'moon-path', 'acacia', 'dunes', 'mountain-lake', 'pine-fog', 'old-city', 'oasis', 'the-path', 'aurora', 'first-light', //
+  'reed-lake', 'open-plain', 'quiet-bay', 'highlands', 'cypress-ridge', 'karst-islands', 'salt-flat', 'fjord', //
+  'moonlit-terraces', 'evening-conjunction', 'gentle-rain', 'lighthouse', 'snowfall', 'night-camp',
+];
 
 typedef _Draw = void Function(_C c, double W, double H, double t, Map<String, dynamic> d);
 
@@ -42,14 +51,27 @@ class NightSky {
   final _Draw _draw;
 
   /// What the scene is made of (its stars, reeds, windows…): the same each time, from its seed.
-  late final Map<String, dynamic> _data = _init(_rng(101 + nightSkies.indexOf(this) * 7));
+  late final Map<String, dynamic> _data = _init(_rng(101 + _designIndex * 7));
 
-  /// The scene at [t] seconds (2: the still frame, as with Motion off).
-  void paint(Canvas canvas, Size size, double t) {
+  /// Its place in the design, which its seed comes from: the skies left out (_designOrder) keep their
+  /// places, so the others keep their own stars, reeds and snow.
+  int get _designIndex => _designOrder.indexOf(id);
+
+  /// The scene at [t] seconds (2: the still frame, as with Motion off). With [moon]: the real moon,
+  /// where Nūr's own sky has it, in place of the design's. With [walk] (0 to 1 of today's goal): the
+  /// skies that light up as you walk show how far you are; without, all their lights (as designed).
+  void paint(Canvas canvas, Size size, double t, {MoonState? moon, bool rtl = false, double? walk}) {
     if (size.isEmpty) return;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    _draw(_C(canvas), size.width, size.height, t, _data);
+    _real = moon == null ? null : (moon: moon, rtl: rtl);
+    _walk = walk;
+    try {
+      _draw(_C(canvas), size.width, size.height, t, _data);
+    } finally {
+      _real = null;
+      _walk = null;
+    }
     canvas.restore();
   }
 }
@@ -57,25 +79,35 @@ class NightSky {
 /// A night sky filling its place, moving slowly (about 30 frames a second) while this screen is in
 /// front and the phone allows motion; still otherwise.
 class NightSkyView extends StatefulWidget {
-  const NightSkyView({super.key, required this.sky, this.child});
+  const NightSkyView({super.key, required this.sky, this.moon, this.rtl = false, this.walk, this.child});
 
   final NightSky sky;
+
+  /// The real moon (as on Nūr's own sky), and which side the title is on.
+  final MoonState? moon;
+  final bool rtl;
+
+  /// How far today's walk is (0 to 1), for the skies that light up as you walk.
+  final double? walk;
   final Widget? child;
 
   @override
   State<NightSkyView> createState() => _NightSkyViewState();
 }
 
+/// The night skies' time in seconds: one for every screen, only ever counting up (no jumps from screen to screen).
+double _nightTime = 2;
+
 class _NightSkyViewState extends State<NightSkyView> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
-  final _t = ValueNotifier<double>(2);
+  final _t = ValueNotifier<double>(_nightTime);
   var _from = 2.0;
   var _last = Duration.zero;
 
   void _tick(Duration elapsed) {
     if (elapsed - _last < const Duration(milliseconds: 33)) return;
     _last = elapsed;
-    _t.value = _from + elapsed.inMicroseconds / 1e6;
+    _t.value = _nightTime = _from + elapsed.inMicroseconds / 1e6;
   }
 
   @override
@@ -85,7 +117,7 @@ class _NightSkyViewState extends State<NightSkyView> with SingleTickerProviderSt
     final inFront = ModalRoute.isCurrentOf(context) ?? true;
     if ((still || !inFront) && _ticker.isActive) _ticker.stop();
     if (!still && inFront && !_ticker.isActive) {
-      _from = _t.value; // on from where it stopped
+      _from = _nightTime; // on from where the night sky was
       _last = Duration.zero;
       _ticker.start();
     }
@@ -102,45 +134,77 @@ class _NightSkyViewState extends State<NightSkyView> with SingleTickerProviderSt
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      RepaintBoundary(child: CustomPaint(painter: _NightSkyPainter(widget.sky, _t))),
+      RepaintBoundary(child: CustomPaint(painter: _NightSkyPainter(widget.sky, _t, widget.moon, widget.rtl, widget.walk))),
       ?widget.child,
     ],
   );
 }
 
 class _NightSkyPainter extends CustomPainter {
-  _NightSkyPainter(this.sky, [this.time]) : super(repaint: time);
+  _NightSkyPainter(this.sky, [this.time, this.moon, this.rtl = false, this.walk]) : super(repaint: time);
 
   final NightSky sky;
   final ValueListenable<double>? time;
+  final MoonState? moon;
+  final bool rtl;
+  final double? walk;
 
   @override
-  void paint(Canvas canvas, Size size) => sky.paint(canvas, size, time?.value ?? 2);
+  void paint(Canvas canvas, Size size) => sky.paint(canvas, size, time?.value ?? 2, moon: moon, rtl: rtl, walk: walk);
 
   @override
-  bool shouldRepaint(_NightSkyPainter old) => old.sky != sky || old.time != time;
+  bool shouldRepaint(_NightSkyPainter old) => old.sky != sky || old.time != time || old.moon != moon || old.rtl != rtl || old.walk != walk;
 }
 
-/// Settings (developer builds): Nūr's own sky or one of the night skies, for Today. Locked until
-/// premium is unlocked in Diagnostics.
+/// A sky's still picture (a tile), drawn once into an image at the screen's own sharpness: scrolling
+/// past it then moves one picture, not the whole scene drawn again on every frame.
+class _StillSky extends StatefulWidget {
+  const _StillSky(this.sky);
+
+  final NightSky sky;
+
+  @override
+  State<_StillSky> createState() => _StillSkyState();
+}
+
+class _StillSkyState extends State<_StillSky> {
+  ui.Image? _image;
+  (NightSky, Size, double)? _drawn;
+
+  ui.Image? _imageFor(Size size, double ratio) {
+    if (_drawn == (widget.sky, size, ratio)) return _image;
+    _image?.dispose();
+    _image = null;
+    _drawn = (widget.sky, size, ratio);
+    if (size.isEmpty) return null;
+    final recorder = ui.PictureRecorder();
+    widget.sky.paint(Canvas(recorder)..scale(ratio), size, 2);
+    final picture = recorder.endRecording();
+    _image = picture.toImageSync((size.width * ratio).ceil(), (size.height * ratio).ceil());
+    picture.dispose();
+    return _image;
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => RawImage(image: _imageFor(box.biggest, MediaQuery.devicePixelRatioOf(context)), fit: BoxFit.fill),
+  );
+}
+
+/// Settings (developer builds): the night skies, to set as the wallpaper or share with a light you
+/// found. A sky tapped opens it full size (share_view.dart); locked, the premium page with it behind.
 class NightSkyPicker extends StatelessWidget {
   const NightSkyPicker({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final store = StoreScope.of(context);
-    final locked = !store.premiumUnlocked;
-    final chosen = shownNightSky(store);
-    void pick(NightSky? s) {
-      if (locked && s != null) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Premium. Unlock it in Diagnostics (hold today\'s distance).')));
-        return;
-      }
-      store.setNightSky(s?.id);
-    }
-
+    final locked = !StoreScope.of(context).owns(Product.skies);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -148,28 +212,25 @@ class NightSkyPicker extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
           child: Text(
             locked
-                ? 'Backgrounds for Today. Premium: locked. Unlock them in Diagnostics (hold today\'s distance).'
-                : 'Backgrounds for Today. Premium: unlocked for testing.',
+                ? 'Wallpapers, and pictures to share with a light you found, each with the moon as it really is. Tap one to see it full size.'
+                : 'Yours: tap one to set it as your wallpaper, or share it with a light you found.',
             style: const TextStyle(color: creamMuted, height: 1.35),
           ),
         ),
         SizedBox(
           // The pictures, and two lines of their names at the phone's text size.
-          height: 116 + 6 + MediaQuery.textScalerOf(context).scale(11) * 1.15 * 2 + 4,
+          height: 116 + 6 + MediaQuery.textScalerOf(context).scale(11) * 1.15 * 2 + 16,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             children: [
-              _Tile(name: 'Nūr', selected: chosen == null, locked: false, onTap: () => pick(null), sky: null),
-              for (final s in nightSkies) _Tile(name: s.name, selected: chosen == s, locked: locked, onTap: () => pick(s), sky: s),
+              for (final s in nightSkies)
+                NightSkyTile(
+                  sky: s,
+                  locked: locked,
+                  onTap: () => locked ? openPremium(context, preview: s) : openLightView(context, sky: s, wallpaper: true),
+                ),
             ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Text(
-            chosen?.note ?? 'Nūr\'s own sky: the real sky where you are, lighting up as you walk.',
-            style: const TextStyle(color: creamMuted, fontSize: 13, height: 1.4),
           ),
         ),
       ],
@@ -177,16 +238,18 @@ class NightSkyPicker extends StatelessWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.name, required this.selected, required this.locked, required this.onTap, required this.sky});
+/// A sky's picture and its name (Settings), or, [compact], the picture alone (the sky strip of the
+/// full-size view). [sky] null: Nūr's own sky.
+class NightSkyTile extends StatelessWidget {
+  const NightSkyTile({super.key, required this.sky, required this.onTap, this.locked = false, this.selected = false, this.compact = false});
 
-  final String name;
-  final bool selected;
-  final bool locked;
-  final VoidCallback onTap;
-
-  /// Null: Nūr's own sky.
   final NightSky? sky;
+  final VoidCallback onTap;
+  final bool locked;
+  final bool selected;
+  final bool compact;
+
+  String get name => sky?.name ?? 'Nūr';
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -199,12 +262,12 @@ class _Tile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: SizedBox(
-          width: 72,
+          width: compact ? 44 : 72,
           child: Column(
             children: [
               Container(
-                width: 72,
-                height: 116,
+                width: compact ? 44 : 72,
+                height: compact ? 72 : 116,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: selected ? gold : Colors.white.withValues(alpha: 0.12), width: selected ? 2 : 1),
@@ -215,10 +278,10 @@ class _Tile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (sky case final s?)
-                        RepaintBoundary(child: CustomPaint(painter: _NightSkyPainter(s)))
+                        _StillSky(s)
                       else
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
+                        DecoratedBox(
+                          decoration: const BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
@@ -228,7 +291,7 @@ class _Tile extends StatelessWidget {
                           child: Center(
                             child: Text(
                               'Nūr',
-                              style: TextStyle(color: cream, fontSize: 18, fontWeight: FontWeight.w200, letterSpacing: 1.5),
+                              style: TextStyle(color: cream, fontSize: compact ? 12 : 18, fontWeight: FontWeight.w200, letterSpacing: 1.5),
                             ),
                           ),
                         ),
@@ -241,19 +304,21 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                name,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? gold : creamMuted,
-                  fontSize: 11,
-                  height: 1.15,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              if (!compact) ...[
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? gold : creamMuted,
+                    fontSize: 11,
+                    height: 1.15,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -448,6 +513,41 @@ void _crescent(_C c, double x, double y, double r, double dx, double dy, Color c
   c.restore();
 }
 
+/// The real moon while a scene is drawn (NightSky.paint); null: the design's moon.
+({MoonState moon, bool rtl})? _real;
+
+/// How far today's walk is while a scene is drawn (NightSky.paint); null: not known (the picker).
+double? _walk;
+
+/// How lit a light is that comes on as the walk goes from [from] to [to] (0 to 1 of the goal): fully
+/// lit when the walk is not known, as in the picker.
+double _byWalk(double from, [double? to]) {
+  final w = _walk;
+  if (w == null) return 1;
+  return _clamp((w - from) / ((to ?? from + 0.06) - from));
+}
+
+/// Where the moon is: where Nūr's own sky has it (moonAt) when the real moon is known, else at the
+/// design's [x], [y].
+(double, double) _moonXY(double W, double H, double x, double y) {
+  final m = _real;
+  if (m == null) return (x, y);
+  final (o, _) = moonAt(Size(W, H), 0, m.moon.altitude, rtl: m.rtl);
+  return (o.dx, o.dy);
+}
+
+/// The moon: its real phase and tilt, drawn as on Nūr's own sky (paintMoon), when known; else the
+/// design's full disc, or its crescent ([dx], [dy]).
+void _moon(_C c, double x, double y, double r, Color col, [double? dx, double? dy]) {
+  if (_real case final m?) return paintMoon(c.k, Offset(x, y), r, 0, m.moon, color: col);
+  dx == null ? _disc(c, x, y, r, col) : _crescent(c, x, y, r, dx, dy!, col);
+}
+
+/// Only the moon's lit part from here on (until restore), when the real moon is known.
+void _clipLit(_C c, double x, double y, double r) {
+  if (_real case final m?) c.k.clipPath(moonLitPath(Offset(x, y), r, m.moon));
+}
+
 class _Star {
   _Star(this.x, this.y, this.s, this.a, this.p, this.f);
   final double x, y, s, a, p, f;
@@ -633,13 +733,27 @@ class _Dash {
 List<_Dash> _dashes(double Function() r, int n) => [for (var i = 0; i < n; i++) _Dash(r() * 2 - 1, 0.4 + r() * 0.6, r() * _tau)];
 
 /// Light laid on water: dashes widening and fading towards the viewer.
-void _shimmer(_C c, List<_Dash> list, double t, double x, double top, double bottom, double spread, double maxW, Color col, double alpha) {
+/// Light laid on water: dashes from [top] towards [bottom], as far as [reach] (0 to 1) of the way.
+void _shimmer(
+  _C c,
+  List<_Dash> list,
+  double t,
+  double x,
+  double top,
+  double bottom,
+  double spread,
+  double maxW,
+  Color col,
+  double alpha, [
+  double reach = 1,
+]) {
   c.fillStyle = col;
   for (var j = 0; j < list.length; j++) {
     final s = list[j];
     final v = j / list.length, y = top + pow(v, 1.5) * (bottom - top);
+    if (v > reach) break;
     final w = maxW * (0.1 + 0.9 * v) * s.w * (0.7 + 0.3 * sin(t * 1.4 + s.p));
-    c.globalAlpha = alpha * (1 - v * 0.7) * (0.55 + 0.45 * sin(t * 2 + s.p));
+    c.globalAlpha = alpha * (1 - v * 0.7) * (0.55 + 0.45 * sin(t * 2 + s.p)) * _clamp((reach - v) / 0.08 + 0.15);
     c.fillRect(x + s.o * spread * (0.3 + v) - w / 2, y, w, max(1, 1.4 + v * 1.6));
   }
   c.globalAlpha = 1;
@@ -711,16 +825,6 @@ class _Spot {
   final double x, y, r;
 }
 
-class _Ter {
-  _Ter(this.ph, this.f, this.p);
-  final double ph, f, p;
-}
-
-class _Drop {
-  _Drop(this.x, this.y, this.l, this.v);
-  final double x, y, l, v;
-}
-
 class _Flake {
   _Flake(this.x, this.y, this.s, this.v, this.p);
   final double x, y, s, v, p;
@@ -738,15 +842,16 @@ final List<NightSky> nightSkies = [
   NightSky(
     'moon-path',
     'Moon path',
-    'A full moon over a calm sea, its light laid on the water, and a small sail on the horizon.',
+    'A full moon over a calm sea, and a small sail on the horizon. As you walk, the moon\'s light on the water reaches out to you.',
     (r) => {'st': _mkStars(r, 240, 0, 0.62), 'dash': _dashes(r, 46)},
     (c, W, H, t, d) {
-      final k = W / 360, h = H * 0.64, mx = W * 0.5, my = H * 0.4, mr = 34 * k;
+      final k = W / 360, h = H * 0.64, mr = 34 * k;
+      final (mx, my) = _moonXY(W, H, W * 0.5, H * 0.4);
       _sky(c, W, H, h, [(0, _h(0x070b22)), (0.6, _h(0x1a2452)), (1, _h(0x3a4a8a))]);
       _glow(c, mx, my, W * 0.8, (150, 170, 255), 0.3);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp(_hypot(s.x * W - mx, s.y * H - my) / (W * 0.4)));
       _glow(c, mx, my, mr * 2.4, (230, 236, 255), 0.35);
-      _disc(c, mx, my, mr, _h(0xf4f6ff));
+      _moon(c, mx, my, mr, _h(0xf4f6ff));
       c.fillStyle = _lg(h, H, [(0, _h(0x28356e)), (0.25, _h(0x18214a)), (1, _h(0x080c22))]);
       c.fillRect(0, h, W, H - h);
       c.strokeStyle = _rgba(170, 190, 255, 0.12);
@@ -759,7 +864,8 @@ final List<NightSky> nightSkies = [
         }
         c.stroke();
       }
-      _shimmer(c, d['dash'], t, mx, h + 3 * k, H * 0.97, W * 0.04, W * 0.36, _h(0xe6ecff), 0.8);
+      // The moon's light on the water: a glint on the horizon, reaching the shore as you walk.
+      _shimmer(c, d['dash'], t, mx, h + 3 * k, H * 0.97, W * 0.04, W * 0.36, _h(0xe6ecff), 0.8, 0.12 + 0.88 * _byWalk(0, 1));
       final bx = W * 0.8, by = h;
       c.fillStyle = _h(0x0a0f26);
       c.beginPath();
@@ -856,9 +962,9 @@ final List<NightSky> nightSkies = [
       final k = W / 360;
       _sky(c, W, H, H, [(0, _h(0x0b0a24)), (0.45, _h(0x241d4c)), (0.64, _h(0x5a4270)), (0.74, _h(0x8a5f78))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.68 - s.y) / 0.22));
-      final mx = W * 0.76, my = H * 0.17;
+      final (mx, my) = _moonXY(W, H, W * 0.76, H * 0.17);
       _glow(c, mx, my, 90 * k, (255, 230, 200), 0.16);
-      _crescent(c, mx, my, 16 * k, -0.4, -0.3, _h(0xfff0dc));
+      _moon(c, mx, my, 16 * k, _h(0xfff0dc), -0.4, -0.3);
       const far = [(0.0, .66), (.2, .62), (.42, .655), (.62, .6), (.85, .645), (1.0, .63)];
       _dune(c, W, H, far, _h(0x3a2b52), _rgba(255, 200, 180, 0.2));
       for (final (x, camel) in const [(0.565, true), (0.6, true), (0.635, true), (0.668, false)]) {
@@ -884,9 +990,9 @@ final List<NightSky> nightSkies = [
       final rg = d['rg'] as List<List<double>>, mist = d['mist'] as List<_Blob>;
       _sky(c, W, H, h, [(0, _h(0x06101f)), (0.72, _h(0x173058)), (1, _h(0x3b5c8c))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.52 - s.y) / 0.2));
-      final mx = W * 0.22, my = H * 0.16;
+      final (mx, my) = _moonXY(W, H, W * 0.22, H * 0.16);
       _glow(c, mx, my, 80 * k, (200, 215, 255), 0.2);
-      _crescent(c, mx, my, 13 * k, 1.35, 0, _h(0xeef2ff));
+      _moon(c, mx, my, 13 * k, _h(0xeef2ff), 1.35, 0);
       final cfg = [(0.5, 0.09, _h(0x2a4470)), (0.55, 0.07, _h(0x1d3358)), (0.6, 0.05, _h(0x142744)), (0.655, 0.035, _h(0x0c1a31))];
       for (var i = 0; i < cfg.length; i++) {
         final (b, a, col) = cfg[i];
@@ -923,13 +1029,14 @@ final List<NightSky> nightSkies = [
       'fog': _blobs(r, 8),
     },
     (c, W, H, t, d) {
-      final k = W / 360, mx = W * 0.68, my = H * 0.22;
+      final k = W / 360;
+      final (mx, my) = _moonXY(W, H, W * 0.68, H * 0.22);
       final trees = d['rows'] as List<List<_Tree>>, fog = d['fog'] as List<_Blob>;
       _sky(c, W, H, H, [(0, _h(0x08131e)), (0.55, _h(0x1c3242)), (0.75, _h(0x3a5868))]);
       _glow(c, mx, my, W * 0.7, (200, 225, 235), 0.22);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp(_hypot(s.x * W - mx, s.y * H - my) / (W * 0.35)));
       _glow(c, mx, my, 90 * k, (235, 245, 245), 0.3);
-      _disc(c, mx, my, 38 * k, _h(0xeef6f6));
+      _moon(c, mx, my, 38 * k, _h(0xeef6f6));
       final rows = [(0.62, 0.8, _h(0x2a4656)), (0.72, 1.15, _h(0x18303e)), (0.85, 1.6, _h(0x0a1820))];
       for (var i = 0; i < rows.length; i++) {
         final (b, sc, col) = rows[i];
@@ -953,7 +1060,7 @@ final List<NightSky> nightSkies = [
   NightSky(
     'old-city',
     'Old city',
-    'Domes and minarets of an old town against the last afterglow, a few windows still lit, a thin crescent above.',
+    'Domes and minarets of an old town against the last afterglow, a thin crescent above. As you walk, its windows light up one by one.',
     (r) {
       // (kind, x, width, height, dome radius)
       const els = [
@@ -982,9 +1089,9 @@ final List<NightSky> nightSkies = [
       final k = W / 360, base = H * 0.76, col = _h(0x120e26);
       _sky(c, W, H, base, [(0, _h(0x090c26)), (0.5, _h(0x27265a)), (0.78, _h(0x6a4876)), (1, _h(0xc27a68))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.48 - s.y) / 0.2));
-      final mx = W * 0.8, my = H * 0.2;
+      final (mx, my) = _moonXY(W, H, W * 0.8, H * 0.2);
       _glow(c, mx, my, 70 * k, (255, 230, 210), 0.14);
-      _crescent(c, mx, my, 12 * k, -0.45, -0.25, _h(0xfff0e0));
+      _moon(c, mx, my, 12 * k, _h(0xfff0e0), -0.45, -0.25);
       c.fillStyle = col;
       for (final (kind, x, w, h, dr) in d['els'] as List<(String, double, double, double, double)>) {
         final X = x * W, wd = w * W, hh = h * H;
@@ -1011,7 +1118,11 @@ final List<NightSky> nightSkies = [
         }
       }
       for (final w in d['win'] as List<_Win>) {
-        c.globalAlpha = w.f != 0 ? 0.55 + 0.45 * sin(t * w.f + w.p) : 0.9;
+        // Each window comes on at its own point of the walk (from its random phase): all by the goal.
+        final on = _byWalk(w.p / _tau * 0.94);
+        if (on <= 0) continue;
+        _glow(c, w.x * W + 1.2 * k, base - w.h * H * w.y - 1.3 * k, 9 * k, (255, 196, 120), 0.22 * on);
+        c.globalAlpha = on * (w.f != 0 ? 0.55 + 0.45 * sin(t * w.f + w.p) : 0.9);
         c.fillStyle = _h(0xffc478);
         c.fillRect(w.x * W, base - w.h * H * w.y - 3 * k, 2.4 * k, 3.4 * k);
       }
@@ -1025,15 +1136,15 @@ final List<NightSky> nightSkies = [
   NightSky(
     'oasis',
     'Oasis',
-    'Palms around a still pool among low dunes, with the crescent and the stars repeated in the water.',
+    'Palms around a still pool among low dunes, the crescent and the stars repeated in the water. As you walk, lanterns come on round the pool.',
     (r) => {'st': _mkStars(r, 240, 0, 0.62), 'dash': _dashes(r, 18), 'pool': _dashes(r, 24)},
     (c, W, H, t, d) {
       final k = W / 360;
       _sky(c, W, H, H * 0.76, [(0, _h(0x06111d)), (0.72, _h(0x123048)), (1, _h(0x23506a))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.66 - s.y) / 0.2));
-      final mx = W * 0.3, my = H * 0.18;
+      final (mx, my) = _moonXY(W, H, W * 0.3, H * 0.18);
       _glow(c, mx, my, 80 * k, (210, 235, 255), 0.16);
-      _crescent(c, mx, my, 14 * k, -0.42, -0.2, _h(0xf2f8ff));
+      _moon(c, mx, my, 14 * k, _h(0xf2f8ff), -0.42, -0.2);
       _dune(c, W, H, const [(0.0, .7), (.3, .67), (.6, .705), (1.0, .68)], _h(0x123040), _rgba(200, 230, 255, 0.08));
       _dune(c, W, H, const [(0.0, .77), (.5, .755), (1.0, .775)], _h(0x0a1d28));
       final px = W * 0.5, py = H * 0.81, rx = W * 0.36, ry = H * 0.045;
@@ -1050,7 +1161,22 @@ final List<NightSky> nightSkies = [
         final s = pool[j];
         c.fillRect(px + s.o * rx * 0.8, py - ry + (j / 24) * 2 * ry, rx * 0.3 * s.w * (0.6 + 0.4 * sin(t + s.p)), 1);
       }
+      // Lanterns round the pool, one more lit for each part of the walk, their light in the water.
+      for (var i = 0; i < 7; i++) {
+        final on = _byWalk(const [0.0, 0.5, 0.25, 0.75, 0.12, 0.62, 0.88][i]);
+        if (on <= 0) continue;
+        final a = pi * (0.08 + 0.84 * i / 6), lx = px - cos(a) * rx * 0.97, ly = py + sin(a) * ry * 0.9;
+        _glow(c, lx, ly + 7 * k, 12 * k, (255, 196, 120), 0.35 * on);
+      }
       c.restore();
+      for (var i = 0; i < 7; i++) {
+        final on = _byWalk(const [0.0, 0.5, 0.25, 0.75, 0.12, 0.62, 0.88][i]);
+        if (on <= 0) continue;
+        final a = pi * (0.08 + 0.84 * i / 6), lx = px - cos(a) * rx * 0.97, ly = py + sin(a) * ry * 0.9 - 3 * k;
+        final flicker = 0.85 + 0.15 * sin(t * 3 + i * 1.7);
+        _glow(c, lx, ly, 16 * k, (255, 190, 110), 0.45 * on * flicker);
+        _disc(c, lx, ly, 1.8 * k, Color.fromRGBO(255, 222, 160, on));
+      }
       c.fillStyle = _h(0x050f16);
       c.fillRect(0, H * 0.86, W, H * 0.14);
       for (final (x, b, hh, lean) in const [(.13, .79, .27, 0.13), (.23, .78, .19, -0.06), (.83, .79, .25, -0.13), (.92, .8, .15, 0.05)]) {
@@ -1075,44 +1201,6 @@ final List<NightSky> nightSkies = [
     },
   ),
   NightSky(
-    'the-path',
-    'The path',
-    'A road winding over the hills at blue hour, the evening star out, one walker on the way.',
-    (r) => {'st': _mkStars(r, 110, 0, 0.45)},
-    (c, W, H, t, d) {
-      final k = W / 360;
-      _sky(c, W, H, H * 0.72, [(0, _h(0x0d1636)), (0.6, _h(0x24396a)), (0.88, _h(0x5a76aa)), (1, _h(0x7f97c2))]);
-      _stars(c, W, H, d['st'], t, fade: (s) => 0.75 * _clamp((0.45 - s.y) / 0.2));
-      final vx = W * 0.72, vy = H * 0.3;
-      _glow(c, vx, vy, 26 * k * (0.9 + 0.1 * sin(t * 1.3)), (255, 230, 180), 0.45);
-      _disc(c, vx, vy, 2 * k, _h(0xfff6e0));
-      _hill(c, W, H, 0.66, 0.025, 1.1, 0.3, _h(0x34507f), _rgba(220, 230, 255, 0.12));
-      _hill(c, W, H, 0.72, 0.03, 0.8, 1.5, _h(0x243c66));
-      _hill(c, W, H, 0.8, 0.035, 0.7, 2.6, _h(0x18294b));
-      _hill(c, W, H, 0.9, 0.025, 0.6, 3.9, _h(0x0d1832));
-      (double, double, double) pt(double v) =>
-          (W * (0.5 + 0.15 * sin(v * 5.2 + 0.6) * (1 - v * 0.3)), H * (0.66 + v * 0.34), W * (0.003 + 0.17 * pow(v, 1.6)));
-      final left = <Offset>[], right = <Offset>[];
-      for (var v = 0.0; v <= 1.001; v += 0.02) {
-        final (x, y, hw) = pt(v);
-        left.add(Offset(x - hw, y));
-        right.add(Offset(x + hw, y));
-      }
-      c.beginPath();
-      for (final p in left) {
-        c.lineTo(p.dx, p.dy);
-      }
-      for (final p in right.reversed) {
-        c.lineTo(p.dx, p.dy);
-      }
-      c.closePath();
-      c.fillStyle = _lg(H * 0.66, H, [(0, _rgba(190, 205, 240, 0.45)), (1, _rgba(120, 145, 200, 0.22))]);
-      c.fill();
-      final (wx, wy, _) = pt(0.5);
-      _person(c, wx, wy, 1.3 * k, _h(0x0a1328));
-    },
-  ),
-  NightSky(
     'aurora',
     'Aurora',
     'Green light moving over snowy hills, a few pines and one warm window below.',
@@ -1124,21 +1212,34 @@ final List<NightSky> nightSkies = [
       final k = W / 360;
       _sky(c, W, H, H, [(0, _h(0x030a14)), (0.55, _h(0x0a2030)), (0.72, _h(0x143646))]);
       _stars(c, W, H, d['st'], t);
-      c.blend = _plus;
-      final step = max(2.0, 2 * k);
+      // The curtains: each a band rising from a waving line, brightest at its foot where its folds catch
+      // the light, fading upwards, and softly just below the foot. One mesh each, its colours blended
+      // smoothly between its points: no strips, and no blur (light work for the phone, 30 times a second).
+      const n = 48;
       for (final (y, amp, f, ph, len, (red, g, b)) in const [
         (.3, .05, 1.6, 0.0, .17, (80, 255, 170)),
         (.24, .04, 2.3, 2.0, .12, (90, 220, 210)),
         (.36, .03, 1.1, 4.0, .1, (160, 120, 255)),
       ]) {
-        for (double x = 0; x < W; x += step) {
+        final points = Float32List(6 * (n + 1)), colors = Int32List(3 * (n + 1)), corners = Uint16List(12 * n);
+        final clear = _rgba(red, g, b, 0).toARGB32();
+        for (var j = 0; j <= n; j++) {
+          final x = W * j / n;
           final base = H * (y + amp * sin(x / W * f * _tau + ph + t * 0.12));
           final i = 0.5 + 0.5 * sin(x / W * 13 + ph * 3 + t * 0.35), L = H * len * (0.6 + 0.4 * i);
-          c.fillStyle = _lg(base, base - L, [(0, _rgba(red, g, b, 0.22 * i + 0.04)), (1, _rgba(red, g, b, 0))]);
-          c.fillRect(x, base - L, step, L + 2 * k);
+          points.setAll(6 * j, [x, base - L, x, base, x, base + 3 * k]); // its top, its foot, just below
+          colors.setAll(3 * j, [clear, _rgba(red, g, b, (0.22 * i + 0.04) * c.globalAlpha).toARGB32(), clear]);
+          if (j > 0) {
+            final (p, q) = (3 * (j - 1), 3 * j); // this column and the one before, two squares between them
+            corners.setAll(12 * (j - 1), [p, q, p + 1, q, q + 1, p + 1, p + 1, q + 1, p + 2, q + 1, q + 2, p + 2]);
+          }
         }
+        c.k.drawVertices(
+          ui.Vertices.raw(VertexMode.triangles, points, colors: colors, indices: corners),
+          BlendMode.dst, // the points' own colours
+          Paint()..blendMode = _plus,
+        );
       }
-      c.blend = _over;
       _hill(c, W, H, 0.7, 0.03, 0.9, 0.5, _h(0x4d6a85), _rgba(255, 255, 255, 0.18));
       c.fillStyle = _h(0x16283a);
       for (final p in d['pines'] as List<_Tree>) {
@@ -1181,7 +1282,8 @@ final List<NightSky> nightSkies = [
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.42 - s.y) / 0.25));
       _glow(c, W * 0.28, H * 0.33, 18 * k, (255, 250, 235), 0.5);
       _disc(c, W * 0.28, H * 0.33, 2.2 * k, _h(0xfffaf0));
-      _crescent(c, W * 0.68, H * 0.52, 11 * k, -0.12, -0.42, _h(0xfff4e6));
+      final (mx, my) = _moonXY(W, H, W * 0.68, H * 0.52);
+      _moon(c, mx, my, 11 * k, _h(0xfff4e6), -0.12, -0.42);
       _hill(c, W, H, 0.68, 0.02, 0.8, 0.2, _h(0x5a3f63), _rgba(255, 200, 160, 0.22));
       _hill(c, W, H, 0.74, 0.025, 0.7, 1.3, _h(0x3d2b4c), _rgba(255, 190, 150, 0.14));
       for (var i = 1; i < 4; i++) {
@@ -1232,11 +1334,12 @@ final List<NightSky> nightSkies = [
       ],
     },
     (c, W, H, t, d) {
-      final k = W / 360, h = H * 0.6, mx = W * 0.66, my = H * 0.2;
+      final k = W / 360, h = H * 0.6;
+      final (mx, my) = _moonXY(W, H, W * 0.66, H * 0.2);
       _sky(c, W, H, h, [(0, _h(0x050b1c)), (0.7, _h(0x142650)), (1, _h(0x29417a))]);
       _stars(c, W, H, d['st'], t);
       _glow(c, mx, my, 80 * k, (210, 225, 255), 0.18);
-      _crescent(c, mx, my, 15 * k, -0.42, -0.22, _h(0xf2f6ff));
+      _moon(c, mx, my, 15 * k, _h(0xf2f6ff), -0.42, -0.22);
       _hill(c, W, H, 0.6, 0.006, 2.2, 0.3, _h(0x0a1430));
       c.fillStyle = _lg(h, H, [(0, _h(0x1b2f5e)), (1, _h(0x040817))]);
       c.fillRect(0, H * 0.606, W, H);
@@ -1307,11 +1410,12 @@ final List<NightSky> nightSkies = [
     'A sheltered bay just after sunset, two headlands, a low crescent and the last warm light on the water.',
     (r) => {'st': _mkStars(r, 110, 0, 0.42), 'dash': _dashes(r, 30), 'warm': _dashes(r, 22)},
     (c, W, H, t, d) {
-      final k = W / 360, h = H * 0.64, mx = W * 0.6, my = H * 0.43;
+      final k = W / 360, h = H * 0.64;
+      final (mx, my) = _moonXY(W, H, W * 0.6, H * 0.43);
       _sky(c, W, H, h, [(0, _h(0x0a1630)), (0.55, _h(0x1d3a5c)), (0.85, _h(0x3f6f80)), (1, _h(0xd99a6a))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.44 - s.y) / 0.2));
       _glow(c, mx, my, 50 * k, (255, 230, 200), 0.16);
-      _crescent(c, mx, my, 10 * k, -0.45, -0.3, _h(0xfff3e4));
+      _moon(c, mx, my, 10 * k, _h(0xfff3e4), -0.45, -0.3);
       void head(_Pts pts, Color col) {
         c.beginPath();
         c.moveTo(pts.first.$1 * W, h);
@@ -1344,12 +1448,13 @@ final List<NightSky> nightSkies = [
     'Soft ridges folding into the distance in violet light, mist in the valleys and the moon rising between them.',
     (r) => {'st': _mkStars(r, 200, 0, 0.5), 'mist': _blobs(r, 10)},
     (c, W, H, t, d) {
-      final k = W / 360, mx = W * 0.62, my = H * 0.52;
+      final k = W / 360;
+      final (mx, my) = _moonXY(W, H, W * 0.62, H * 0.52);
       final mist = d['mist'] as List<_Blob>;
       _sky(c, W, H, H, [(0, _h(0x0c0a1e)), (0.5, _h(0x2a2148)), (0.68, _h(0x5a4270))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.52 - s.y) / 0.2));
       _glow(c, mx, my, W * 0.5, (230, 210, 255), 0.2);
-      _disc(c, mx, my, 26 * k, _h(0xf6eeff));
+      _moon(c, mx, my, 26 * k, _h(0xf6eeff));
       final hills = [
         (0.56, 0.03, 0.9, 0.4, _h(0x4a3a66)),
         (0.62, 0.035, 0.7, 1.6, _h(0x3a2d55)),
@@ -1373,15 +1478,19 @@ final List<NightSky> nightSkies = [
       'maria': [for (var i = 0; i < 5; i++) _Spot((r() * 2 - 1) * 0.5, (r() * 2 - 1) * 0.5, 0.12 + r() * 0.2)],
     },
     (c, W, H, t, d) {
-      final k = W / 360, mx = W * 0.55, my = H * 0.46, mr = 54 * k;
+      final k = W / 360, mr = 54 * k;
+      final (mx, my) = _moonXY(W, H, W * 0.55, H * 0.46);
       _sky(c, W, H, H, [(0, _h(0x070a1c)), (0.6, _h(0x1c2448)), (0.74, _h(0x3a3f66))]);
       _glow(c, mx, my, W * 0.8, (200, 205, 240), 0.18);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp(_hypot(s.x * W - mx, s.y * H - my) / (W * 0.4)));
       _glow(c, mx, my, mr * 2, (245, 243, 235), 0.3);
-      _disc(c, mx, my, mr, _h(0xf3f1ea));
+      _moon(c, mx, my, mr, _h(0xf3f1ea));
+      c.save();
+      _clipLit(c, mx, my, mr);
       for (final m in d['maria'] as List<_Spot>) {
         _disc(c, mx + m.x * mr, my + m.y * mr, m.r * mr, _rgba(170, 170, 185, 0.14));
       }
+      c.restore();
       double by(double x) => _hillY(W, H, 0.7, 0.03, 0.6, 0.8, x) + 3 * k;
       for (final (x, hh) in const [(.14, 120), (.19, 150), (.24, 105), (.5, 165), (.57, 140), (.81, 130), (.87, 160), (.92, 110)]) {
         final X = x * W, yb = by(X), h = hh * k, w = h * 0.13;
@@ -1402,12 +1511,13 @@ final List<NightSky> nightSkies = [
     'Tall rounded rock islands rising out of calm water, mist lying between them under a soft moon.',
     (r) => {'st': _mkStars(r, 190, 0, 0.55), 'mist': _blobs(r, 8), 'dash': _dashes(r, 26)},
     (c, W, H, t, d) {
-      final k = W / 360, h = H * 0.66, mx = W * 0.3, my = H * 0.2;
+      final k = W / 360, h = H * 0.66;
+      final (mx, my) = _moonXY(W, H, W * 0.3, H * 0.2);
       final mist = d['mist'] as List<_Blob>;
       _sky(c, W, H, h, [(0, _h(0x071018)), (0.6, _h(0x163042)), (1, _h(0x2e5468))]);
       _stars(c, W, H, d['st'], t, fade: (s) => _clamp((0.56 - s.y) / 0.2));
       _glow(c, mx, my, 90 * k, (210, 235, 240), 0.2);
-      _disc(c, mx, my, 17 * k, _h(0xeef8f8));
+      _moon(c, mx, my, 17 * k, _h(0xeef8f8));
       void tower(double x, double w, double hh) {
         final X = x * W, wd = w * W, T = hh * H;
         c.moveTo(X - wd / 2, h);
@@ -1514,204 +1624,6 @@ final List<NightSky> nightSkies = [
       c.fillRect(0, h, W, H - h);
       _mirror(c, W, H, h, 0.7, walls);
       _shimmer(c, d['dash'], t, W * 0.5, h + 2 * k, H * 0.95, W * 0.03, W * 0.18, _h(0xf0d2b8), 0.4);
-    },
-  ),
-  NightSky(
-    'moonlit-terraces',
-    'Moonlit terraces',
-    'Flooded terraces stepping down a hillside, each one catching a line of moonlight.',
-    (r) => {
-      'st': _mkStars(r, 200, 0, 0.52),
-      'ter': [for (var i = 0; i < 11; i++) _Ter(r() * _tau, 0.6 + r() * 0.5, r() * _tau)],
-    },
-    (c, W, H, t, d) {
-      final k = W / 360, mx = W * 0.7, my = H * 0.18;
-      final ter = d['ter'] as List<_Ter>;
-      _sky(c, W, H, H, [(0, _h(0x070c1c)), (0.55, _h(0x1b2a4a)), (0.66, _h(0x30456e))]);
-      _stars(c, W, H, d['st'], t, fade: (s) => _clamp(_hypot(s.x * W - mx, s.y * H - my) / (W * 0.3)) * _clamp((0.56 - s.y) / 0.15));
-      _glow(c, mx, my, 90 * k, (225, 235, 255), 0.25);
-      _disc(c, mx, my, 20 * k, _h(0xf2f6ff));
-      _hill(c, W, H, 0.6, 0.025, 0.7, 0.6, _h(0x1e2c4a), _rgba(220, 230, 255, 0.1));
-      double yy(int i, double x) =>
-          H * (0.62 + i * 0.03 * (1 + i * 0.08)) + sin(x / W * ter[i].f * _tau + ter[i].ph) * 7 * k * (1 + i * 0.15);
-      for (var i = 0; i < ter.length; i++) {
-        final tr = ter[i], th = 9 * k * (1 + i * 0.12);
-        void line(double off) {
-          for (double x = 0; x <= W + 4; x += 4) {
-            c.lineTo(x, yy(i, x) + off);
-          }
-        }
-
-        c.beginPath();
-        c.moveTo(0, H);
-        line(0);
-        c.lineTo(W, H);
-        c.closePath();
-        c.fillStyle = i.isOdd ? _h(0x0d1528) : _h(0x0f182d);
-        c.fill();
-        c.beginPath();
-        line(0);
-        for (var x = W + 4; x >= 0; x -= 4) {
-          c.lineTo(x, yy(i, x) + th * 0.55);
-        }
-        c.closePath();
-        c.fillStyle = _lg(yy(i, 0) - 8 * k, yy(i, 0) + th, [(0, _h(0x33497a)), (1, _h(0x1c2b4e))]);
-        c.fill();
-        c.beginPath();
-        line(0);
-        c.strokeStyle = _rgba(220, 230, 255, 0.16);
-        c.lineWidth = 1;
-        c.stroke();
-        final gx = mx + sin(t * 0.5 + tr.p) * 14 * k - (i - 5) * 3 * k;
-        c.globalAlpha = 0.5 + 0.5 * sin(t * 1.6 + tr.p);
-        c.fillStyle = _h(0xeef3ff);
-        c.fillRect(gx - 10 * k * (1 + i * 0.1), yy(i, gx) + 1.5 * k, 20 * k * (1 + i * 0.1), 1.4 * k);
-        c.globalAlpha = 1;
-      }
-    },
-  ),
-  NightSky(
-    'evening-conjunction',
-    'Evening conjunction',
-    'Deep twilight over low hills, a thin crescent with the evening star shining beside it.',
-    (r) => {'st': _mkStars(r, 120, 0, 0.36)},
-    (c, W, H, t, d) {
-      final k = W / 360;
-      _sky(c, W, H, H, [(0, _h(0x0a1028)), (0.45, _h(0x1f2f5c)), (0.66, _h(0x4f5f8a)), (0.76, _h(0xc98a6a)), (0.8, _h(0xe7a77a))]);
-      _glow(c, W * 0.66, H * 0.8, W * 0.7, (255, 180, 130), 0.22);
-      _stars(c, W, H, d['st'], t, fade: (s) => 0.8 * _clamp((0.36 - s.y) / 0.2));
-      final mx = W * 0.54, my = H * 0.47;
-      _glow(c, mx, my, 60 * k, (255, 235, 210), 0.14);
-      _crescent(c, mx, my, 14 * k, -0.48, -0.32, _h(0xfff4e4));
-      final vx = W * 0.64, vy = H * 0.39;
-      _glow(c, vx, vy, 24 * k * (0.92 + 0.08 * sin(t * 1.2)), (255, 248, 230), 0.55);
-      _disc(c, vx, vy, 2.4 * k, _h(0xfffaf0));
-      _hill(c, W, H, 0.78, 0.012, 0.7, 0.4, _h(0x1c1a30), _rgba(255, 190, 150, 0.2));
-      _hill(c, W, H, 0.84, 0.015, 0.6, 1.8, _h(0x100e1e));
-      _hill(c, W, H, 0.93, 0.01, 0.5, 3.1, _h(0x08070f));
-    },
-  ),
-  NightSky(
-    'gentle-rain',
-    'Gentle rain',
-    'Soft rain over dark hills, the glow of a far town on the clouds and rings opening on a puddle.',
-    (r) => {
-      'drops': [for (var i = 0; i < 150; i++) _Drop(r() * 1.2, r(), 0.02 + r() * 0.03, 0.8 + r() * 0.6)],
-      'rings': [for (var i = 0; i < 7; i++) _Spot((r() * 2 - 1) * 0.8, (r() * 2 - 1) * 0.6, r())],
-      'cl': _blobs(r, 9),
-    },
-    (c, W, H, t, d) {
-      final k = W / 360;
-      _sky(c, W, H, H, [(0, _h(0x0d1219)), (0.6, _h(0x1c2733)), (0.75, _h(0x2a3846))]);
-      _glow(c, W * 0.72, H * 0.7, W * 0.6, (255, 180, 110), 0.13);
-      for (final b in d['cl'] as List<_Blob>) {
-        final x = (_mod(b.x + t * 0.004 * b.v, 1.4) - 0.2) * W;
-        c.save();
-        c.translate(x, H * (0.05 + b.y * 0.3));
-        c.scale(1, 0.4);
-        _glow(c, 0, 0, b.r * W, (58, 70, 86), 0.55);
-        c.restore();
-      }
-      _hill(c, W, H, 0.7, 0.02, 0.9, 0.4, _h(0x18222c), _rgba(200, 215, 230, 0.07));
-      _hill(c, W, H, 0.8, 0.025, 0.7, 1.7, _h(0x111920));
-      final px = W * 0.42, py = H * 0.89, rx = W * 0.26, ry = H * 0.022;
-      c.save();
-      c.beginPath();
-      c.ellipse(px, py, rx, ry, 0, 0, _tau);
-      c.fillStyle = _h(0x1f2c38);
-      c.fill();
-      c.clip();
-      c.lineWidth = max(0.8, k);
-      for (final g in d['rings'] as List<_Spot>) {
-        final u = _mod(t * 0.5 + g.r, 1);
-        c.strokeStyle = _rgba(200, 220, 240, 0.45 * (1 - u));
-        c.beginPath();
-        c.ellipse(px + g.x * rx * 0.8, py + g.y * ry * 0.6, u * 26 * k, u * 4 * k, 0, 0, _tau);
-        c.stroke();
-      }
-      c.restore();
-      c.strokeStyle = _rgba(185, 205, 225, 0.32);
-      c.lineWidth = max(0.7, 0.9 * k);
-      c.beginPath();
-      for (final p in d['drops'] as List<_Drop>) {
-        final y = (_mod(p.y + t * p.v * 0.9, 1.1) - 0.05) * H, x = (p.x - 0.1) * W - y * 0.12, L = p.l * H;
-        c.moveTo(x, y);
-        c.lineTo(x - L * 0.12, y + L);
-      }
-      c.stroke();
-    },
-  ),
-  NightSky(
-    'lighthouse',
-    'Lighthouse',
-    'A lighthouse on the cliffs, its beam turning slowly over a dark sea under the stars.',
-    (r) => {'st': _mkStars(r, 210, 0, 0.62)},
-    (c, W, H, t, d) {
-      final k = W / 360, h = H * 0.66;
-      _sky(c, W, H, h, [(0, _h(0x060c1c)), (0.85, _h(0x14244a)), (1, _h(0x24386a))]);
-      _stars(c, W, H, d['st'], t);
-      c.fillStyle = _lg(h, H, [(0, _h(0x18295a)), (1, _h(0x050a1a))]);
-      c.fillRect(0, h, W, H - h);
-      c.strokeStyle = _rgba(160, 185, 255, 0.1);
-      c.lineWidth = 1;
-      for (var i = 0; i < 22; i++) {
-        final v = i / 22, y = h + pow(v, 1.7) * (H - h);
-        c.beginPath();
-        for (double x = 0; x <= W + 6; x += 6) {
-          c.lineTo(x, y + sin(x / k * 0.05 + i * 1.7 + t * 0.6) * (1 + v * 3) * k);
-        }
-        c.stroke();
-      }
-      const cliff = [(.46, 1.0), (.52, .84), (.57, .75), (.62, .65), (.74, .605), (1.0, .585)];
-      final lx = W * 0.8, top = H * 0.6 - 72 * k;
-      final a = t * 0.7, sp = 0.07, len = W * 1.3, ly = top + 6 * k;
-      c.blend = _plus;
-      c.fillStyle = ui.Gradient.radial(Offset(lx, ly), len, [_rgba(255, 230, 170, 0.42), _rgba(255, 230, 170, 0)]);
-      c.beginPath();
-      c.moveTo(lx, ly);
-      c.lineTo(lx + cos(a - sp) * len, ly + sin(a - sp) * len * 0.12);
-      c.lineTo(lx + cos(a + sp) * len, ly + sin(a + sp) * len * 0.12);
-      c.fill();
-      _glow(c, lx, ly, (26 + 30 * max(0, -sin(a))) * k, (255, 225, 160), 0.6);
-      c.blend = _over;
-      c.beginPath();
-      c.moveTo(cliff.first.$1 * W, H);
-      for (final (x, y) in cliff) {
-        c.lineTo(x * W, y * H);
-      }
-      c.lineTo(W, H);
-      c.closePath();
-      c.fillStyle = _h(0x070b16);
-      c.fill();
-      c.beginPath();
-      for (final (x, y) in cliff) {
-        c.lineTo(x * W, y * H);
-      }
-      c.strokeStyle = _rgba(170, 190, 255, 0.12);
-      c.lineWidth = max(1, k);
-      c.stroke();
-      final base = H * 0.598;
-      c.fillStyle = _h(0x0d1426);
-      c.beginPath();
-      c.moveTo(lx - 10 * k, base);
-      c.lineTo(lx - 6.5 * k, top + 14 * k);
-      c.lineTo(lx + 6.5 * k, top + 14 * k);
-      c.lineTo(lx + 10 * k, base);
-      c.fill();
-      c.fillStyle = _rgba(255, 255, 255, 0.07);
-      for (final f in const [0.3, 0.6]) {
-        final y = base - (base - top - 14 * k) * f;
-        c.fillRect(lx - 9 * k + f * 3 * k, y - 4 * k, 18 * k - f * 6 * k, 6 * k);
-      }
-      c.fillStyle = _h(0xffe2a8);
-      c.fillRect(lx - 5 * k, top + 2 * k, 10 * k, 10 * k);
-      c.fillStyle = _h(0x0d1426);
-      c.fillRect(lx - 8 * k, top + 12 * k, 16 * k, 2.5 * k);
-      c.beginPath();
-      c.moveTo(lx - 7 * k, top + 2 * k);
-      c.lineTo(lx, top - 7 * k);
-      c.lineTo(lx + 7 * k, top + 2 * k);
-      c.fill();
     },
   ),
   NightSky(

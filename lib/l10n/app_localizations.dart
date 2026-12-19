@@ -242,12 +242,6 @@ abstract class L {
   /// **'Light found'**
   String get lightFound;
 
-  /// No description provided for @lightFoundMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Light found · more in your collection'**
-  String get lightFoundMore;
-
   /// No description provided for @weatherQuestion.
   ///
   /// In en, this message translates to:
@@ -650,12 +644,6 @@ abstract class L {
   /// **'For your stride: {cm} cm a step.'**
   String strideNote(String cm);
 
-  /// No description provided for @yourSteps.
-  ///
-  /// In en, this message translates to:
-  /// **'Your steps'**
-  String get yourSteps;
-
   /// No description provided for @dailyReminder.
   ///
   /// In en, this message translates to:
@@ -763,6 +751,108 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your light'**
   String get yourLight;
+
+  /// The second tab of the collection: the 99 names of Allah.
+  ///
+  /// In en, this message translates to:
+  /// **'Names of Allah'**
+  String get namesOfAllah;
+
+  /// Under the names: where their list and order come from. Tapped: a sheet about the 99 names and their sources.
+  ///
+  /// In en, this message translates to:
+  /// **'In the order of Jami\' at-Tirmidhi 3507'**
+  String get namesOrder;
+
+  /// The heading of the sheet the "In the order of Jami' at-Tirmidhi 3507" line opens in the Names tab.
+  ///
+  /// In en, this message translates to:
+  /// **'About the 99 names'**
+  String get namesAbout;
+
+  /// That the hadith of the 99 names is authentic (al-Bukhari 2736, Muslim 2677). Describes the hadith; not a quote of it.
+  ///
+  /// In en, this message translates to:
+  /// **'The hadith that Allah has ninety-nine names, and that whoever knows them enters Paradise, is authentic: it is in Sahih al-Bukhari 2736 and Sahih Muslim 2677.'**
+  String get namesAboutHadith;
+
+  /// That the list itself is at-Tirmidhi's, held by many hadith scholars (Ibn Hajar, Fath al-Bari) to be a narrator's addition.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of the names itself is not the Prophet\'s ﷺ words. It comes only in Jami\' at-Tirmidhi 3507, and many hadith scholars, Ibn Hajar among them, held that a narrator added it. The scholars gathered the names from the Quran and the Sunnah, and their lists differ a little. Nūr follows at-Tirmidhi\'s, the one most books use.'**
+  String get namesAboutList;
+
+  /// That Allah's names are not limited to 99 (an-Nawawi, Sharh Sahih Muslim, on 2677: the scholars agree). The quote is 42:11 word for word in the published translation of each language (Saheeh International, Bubenheim & Elyas, Rwwad), as evidence of what it says.
+  ///
+  /// In en, this message translates to:
+  /// **'Allah\'s names are not only these ninety-nine. An-Nawawi wrote that the scholars agree this hadith does not limit His names: it tells of the reward for these. And nothing in this world is like Him: “There is nothing like unto Him” (Ash-Shuraa 42:11).'**
+  String get namesAboutMore;
+
+  /// The heading of the list of sources under it.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get namesReferences;
+
+  /// A source without a link: the book.
+  ///
+  /// In en, this message translates to:
+  /// **'Ibn Hajar, Fath al-Bari'**
+  String get namesRefIbnHajar;
+
+  /// A source without a link: the book.
+  ///
+  /// In en, this message translates to:
+  /// **'An-Nawawi, Sharh Sahih Muslim'**
+  String get namesRefNawawi;
+
+  /// Over the name of Allah on Today's card, once the day's full light is reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s name'**
+  String get namesToday;
+
+  /// At the top of the names: how many met, and that a new one comes each day (each day the full light is reached; kept short).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 99 · a new name each day'**
+  String namesProgress(int count);
+
+  /// On a name's page: a quiet button that opens its verses (and its hadith).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show the verse} other{Show the {count} verses}}'**
+  String namesShowVerses(int count);
+
+  /// The same, for a name with a hadith and no verse.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the hadith'**
+  String get namesShowHadith;
+
+  /// On the page of a name that the Quran has only as a verb or not at all.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is not in the Quran in this form. It comes in at-Tirmidhi\'s list of the names.'**
+  String get namesNotInQuran;
+
+  /// On the page of a name the Quran has only in another form (a verb, a plural): over its verses.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is not in the Quran in this form. In these verses the Quran says it of Allah in a word from the same root.'**
+  String get namesByMeaning;
+
+  /// On the page of the name Allah, over its verses.
+  ///
+  /// In en, this message translates to:
+  /// **'Allah is named throughout the Quran. Here are the verses that say “I am Allah” and “He is Allah”.'**
+  String get namesAllahVerses;
+
+  /// Over a hadith that has the name only in another form (a verb).
+  ///
+  /// In en, this message translates to:
+  /// **'The hadith says it of Allah in a word from the same root.'**
+  String get namesHadithByMeaning;
 
   /// No description provided for @foundOf.
   ///
@@ -908,6 +998,150 @@ abstract class L {
   /// **'Long-press your home screen, tap Widgets, pick Nūr.'**
   String get prayerWidgetPinManually;
 
+  /// The Prayer times page (from Settings and the prayer widget): which calculation the times use.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation method'**
+  String get prayerMethod;
+
+  /// Under the method when Nūr chose it from the phone's time zone; and the first choice in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Chosen for your area'**
+  String get prayerForArea;
+
+  /// The heading over the rest of the methods in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Other methods'**
+  String get prayerOtherMethods;
+
+  /// A calculation method (Fajr 18°, Isha 17°).
+  ///
+  /// In en, this message translates to:
+  /// **'Muslim World League'**
+  String get prayerMethodMwl;
+
+  /// A calculation method (15°, 15°).
+  ///
+  /// In en, this message translates to:
+  /// **'Islamic Society of North America'**
+  String get prayerMethodIsna;
+
+  /// A calculation method (19.5°, 17.5°).
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian General Authority of Survey'**
+  String get prayerMethodEgypt;
+
+  /// A calculation method (Fajr 18.5°, Isha 90 minutes after Maghrib, 120 in Ramadan).
+  ///
+  /// In en, this message translates to:
+  /// **'Umm al-Qura, Makkah'**
+  String get prayerMethodMakkah;
+
+  /// A calculation method (18°, 18°).
+  ///
+  /// In en, this message translates to:
+  /// **'University of Islamic Sciences, Karachi'**
+  String get prayerMethodKarachi;
+
+  /// Turkey's Presidency of Religious Affairs' method.
+  ///
+  /// In en, this message translates to:
+  /// **'Diyanet, Turkey'**
+  String get prayerMethodTurkey;
+
+  /// A calculation method.
+  ///
+  /// In en, this message translates to:
+  /// **'Dubai'**
+  String get prayerMethodDubai;
+
+  /// A calculation method.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatar'**
+  String get prayerMethodQatar;
+
+  /// A calculation method.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuwait'**
+  String get prayerMethodKuwait;
+
+  /// The method of JAKIM, Kemenag and MUIS (20°, 18°).
+  ///
+  /// In en, this message translates to:
+  /// **'Indonesia, Malaysia, Singapore'**
+  String get prayerMethodSeasia;
+
+  /// The earlier Asr: the Shafi'i, Maliki and Hanbali schools. Neutral: neither is called standard.
+  ///
+  /// In en, this message translates to:
+  /// **'Shafi\'i, Maliki, Hanbali'**
+  String get asrMajority;
+
+  /// Under it: what it means.
+  ///
+  /// In en, this message translates to:
+  /// **'When a shadow is as long as its object'**
+  String get asrMajorityNote;
+
+  /// The later Asr: the Hanafi school.
+  ///
+  /// In en, this message translates to:
+  /// **'Hanafi'**
+  String get asrHanafi;
+
+  /// Under it: what it means.
+  ///
+  /// In en, this message translates to:
+  /// **'When a shadow is twice as long'**
+  String get asrHanafiNote;
+
+  /// Under the times: each can be moved a few minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a time to move it to match your mosque.'**
+  String get prayerTapToMove;
+
+  /// No description provided for @prayerFromSunnah.
+  ///
+  /// In en, this message translates to:
+  /// **'From the Sunnah'**
+  String get prayerFromSunnah;
+
+  /// How far a time is moved, with its sign: "+3 min".
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String prayerMinutes(String minutes);
+
+  /// Takes back every time moved.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the calculated times'**
+  String get prayerReset;
+
+  /// At the end of the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated on your phone for where you are. Your mosque\'s timetable comes first.'**
+  String get prayerCalculated;
+
+  /// In Settings under the times: the method and the Asr chosen; tapped, the Prayer times page.
+  ///
+  /// In en, this message translates to:
+  /// **'{method} · Asr: {asr}'**
+  String prayerSettingsSummary(String method, String asr);
+
+  /// In Settings, when the user moved a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Times moved for your mosque'**
+  String get prayerMoved;
+
   /// No description provided for @prayerFajr.
   ///
   /// In en, this message translates to:
@@ -980,6 +1214,66 @@ abstract class L {
   /// **'Turn until the arrow points straight up.'**
   String get qiblaTurn;
 
+  /// The heading of the calibration hint on the Qibla screen, shown when Android rates the compass low (or the user asks).
+  ///
+  /// In en, this message translates to:
+  /// **'Calibrate the compass'**
+  String get qiblaCalibrate;
+
+  /// How to calibrate: tilt the phone forward and back, then left and right, then turn it round lying flat (an animation shows the three moves).
+  ///
+  /// In en, this message translates to:
+  /// **'Hold your phone in front of you. Tilt it forward and back, then left and right, then hold it flat and turn it all the way round. Slowly, twice.'**
+  String get qiblaCalibrateHow;
+
+  /// Under it: where to do it.
+  ///
+  /// In en, this message translates to:
+  /// **'Do it away from metal and electronics, with the phone out of any magnetic case or holder.'**
+  String get qiblaCalibrateAway;
+
+  /// The heading when the field the phone measures is far from Earth's field there (in strength or direction): something near bends the compass.
+  ///
+  /// In en, this message translates to:
+  /// **'The compass is disturbed here'**
+  String get qiblaMagnetTitle;
+
+  /// What bends the compass (often the building itself) and what to do.
+  ///
+  /// In en, this message translates to:
+  /// **'Steel in walls and floors, a car, metal furniture, a magnetic case or holder, or electronics nearby bend the compass. Try another spot, near a window or outside, with the phone out of any magnetic case.'**
+  String get qiblaMagnet;
+
+  /// Android's own rating of the compass, live while calibrating.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass accuracy: low'**
+  String get qiblaAccuracyLow;
+
+  /// See qiblaAccuracyLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass accuracy: medium'**
+  String get qiblaAccuracyMedium;
+
+  /// See qiblaAccuracyLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass accuracy: high'**
+  String get qiblaAccuracyHigh;
+
+  /// For a few seconds once the compass is good again, before "Turn until the arrow points straight up."
+  ///
+  /// In en, this message translates to:
+  /// **'The compass is ready.'**
+  String get qiblaReady;
+
+  /// A quiet button under the compass, to open the calibration hint by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow looks wrong? Calibrate the compass'**
+  String get qiblaCheck;
+
   /// No description provided for @qiblaNoCompass.
   ///
   /// In en, this message translates to:
@@ -1004,6 +1298,12 @@ abstract class L {
   /// **'Location'**
   String get locationTitle;
 
+  /// No description provided for @permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get permissions;
+
   /// No description provided for @locationAllowed.
   ///
   /// In en, this message translates to:
@@ -1019,7 +1319,7 @@ abstract class L {
   /// No description provided for @locationWhy.
   ///
   /// In en, this message translates to:
-  /// **'Your approximate location, for the prayer times below, the Qibla and the Dhuhr reminder. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.'**
+  /// **'Your approximate location, for the prayer times below, the Qibla, the Dhuhr reminder, and so the sun and moon in the sky stand where they really are. When you travel, they follow you using the place your phone already knows, without tracking you. Only the current place is kept, on this phone. \"Only count outdoor walks\" also uses it, to check whether you are at one of your places. Off unless you allow it here.'**
   String get locationWhy;
 
   /// No description provided for @locationWhyQibla.
@@ -1067,7 +1367,7 @@ abstract class L {
   /// No description provided for @prayerTimesNote.
   ///
   /// In en, this message translates to:
-  /// **'Calculated from where you are, not downloaded: the standard (Shafi\'i) convention for Asr. Not a replacement for a verified local timetable.'**
+  /// **'Calculated on your phone for where you are, nothing downloaded. Choose the method and Asr, or match your mosque\'s times.'**
   String get prayerTimesNote;
 
   /// No description provided for @prayerLocationNote.
@@ -1112,41 +1412,53 @@ abstract class L {
   /// **'Sunrise'**
   String get prayerSunrise;
 
-  /// No description provided for @angelsNote.
+  /// On the Prayer times page, under the times: a short description of the hadith (not a quote), with its source.
   ///
   /// In en, this message translates to:
   /// **'Fajr and Asr are also, by the hadith, when the night\'s and day\'s recording angels change over (Sahih Muslim 632).'**
   String get angelsNote;
 
-  /// No description provided for @ishraqLine.
+  /// From the Sunnah sheet (Prayer times): over the hadith of sitting after Fajr. {times}: from Fajr until a quarter of an hour after sunrise, as "05:32–07:49", kept left to right in Arabic.
   ///
   /// In en, this message translates to:
-  /// **'After Fajr until sunrise ({from}–{to}): stay seated in dhikr, then pray two rak\'ahs — the hadith promises the reward of a full Hajj and ʿUmrah (Jāmiʿ at-Tirmidhī 586, graded ḥasan).'**
-  String ishraqLine(String from, String to);
+  /// **'After Fajr · {times}'**
+  String sunnahAfterFajr(String times);
 
-  /// No description provided for @showHijriDate.
+  /// Sahih Muslim 670 quoted, never translated by hand: English sunnah.com; German has none published, so the English; Russian hadeethenc.com 65411 (its first narration); Arabic the hadith itself.
   ///
   /// In en, this message translates to:
-  /// **'Show today\'s Hijri date'**
-  String get showHijriDate;
+  /// **'Simak narrated on the authority of Jabir b. Samura that when the Messenger of Allah (ﷺ) observed the dawn prayer, he sat at the place of worship till the sun had risen enough.'**
+  String get sunnahAfterFajrHadith;
 
-  /// No description provided for @hijriNote.
+  /// Where the hadith above is.
+  ///
+  /// In en, this message translates to:
+  /// **'Sahih Muslim 670'**
+  String get sunnahAfterFajrSource;
+
+  /// From the Sunnah sheet: over the hadith of the Ḍuḥā prayer, from a quarter of an hour after sunrise.
+  ///
+  /// In en, this message translates to:
+  /// **'The Ḍuḥā prayer · from {from}'**
+  String sunnahDuha(String from);
+
+  /// Sahih al-Bukhari 1981 (also Sahih Muslim 721) quoted, never translated by hand: English sunnah.com; German and Russian hadeethenc.com 4538; Arabic the hadith itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrated Abu Huraira: My friend (the Prophet (ﷺ)) advised me to observe three things: (1) to fast three days a month; (2) to pray two rakʿat of Duha prayer (forenoon prayer); and (3) to pray witr before sleeping.'**
+  String get sunnahDuhaHadith;
+
+  /// Where the hadith above is: in both al-Bukhari and Muslim.
+  ///
+  /// In en, this message translates to:
+  /// **'Sahih al-Bukhari 1981 · Sahih Muslim 721'**
+  String get sunnahDuhaSource;
+
+  /// On the Prayer times page, under the Hijri date at the top.
   ///
   /// In en, this message translates to:
   /// **'The calculated (civil) Islamic calendar. May land a day off your mosque\'s own moon-sighting announcement — that\'s normal, not an error here.'**
   String get hijriNote;
-
-  /// No description provided for @showIshraq.
-  ///
-  /// In en, this message translates to:
-  /// **'Show Ishrāq note'**
-  String get showIshraq;
-
-  /// No description provided for @ishraqNote.
-  ///
-  /// In en, this message translates to:
-  /// **'A small line under the prayer times: stay seated in dhikr after Fajr until sunrise, then pray two rak\'ahs.'**
-  String get ishraqNote;
 
   /// No description provided for @widgetAppearance.
   ///
@@ -1190,6 +1502,48 @@ abstract class L {
   /// **'Plain'**
   String get themePlain;
 
+  /// No description provided for @themeDawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Dawn'**
+  String get themeDawn;
+
+  /// No description provided for @themeOasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Oasis'**
+  String get themeOasis;
+
+  /// No description provided for @themeLantern.
+  ///
+  /// In en, this message translates to:
+  /// **'Lantern'**
+  String get themeLantern;
+
+  /// No description provided for @themeDune.
+  ///
+  /// In en, this message translates to:
+  /// **'Dune'**
+  String get themeDune;
+
+  /// No description provided for @themeBosphorus.
+  ///
+  /// In en, this message translates to:
+  /// **'Bosphorus'**
+  String get themeBosphorus;
+
+  /// No description provided for @themeRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get themeRose;
+
+  /// No description provided for @themeOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own'**
+  String get themeOwn;
+
   /// No description provided for @nextPrayerCaps.
   ///
   /// In en, this message translates to:
@@ -1205,8 +1559,14 @@ abstract class L {
   /// No description provided for @onlyOutdoorNote.
   ///
   /// In en, this message translates to:
-  /// **'When you are at a place you pinned, Nūr still counts your steps, but not toward today\'s outdoor walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.'**
+  /// **'Steps at places you pinned don\'t count toward today\'s outdoor walk.'**
   String get onlyOutdoorNote;
+
+  /// No description provided for @onlyOutdoorHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Nūr still counts them, just not toward the walk. To tell, it checks your precise location while it is open, and Android\'s walk detection tells it when you walked while it was closed. Your places and walk data stay on this phone and can be deleted anytime.'**
+  String get onlyOutdoorHow;
 
   /// No description provided for @placesNote.
   ///
@@ -1460,6 +1820,12 @@ abstract class L {
   /// **'Translation of the meaning (Saheeh International).'**
   String get noteQuran;
 
+  /// Under a verse shown in English to a reader of another language, where it has no translation in theirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation of the meaning (Saheeh International).'**
+  String get noteQuranEnglish;
+
   /// No description provided for @noteSunnah.
   ///
   /// In en, this message translates to:
@@ -1472,6 +1838,12 @@ abstract class L {
   /// **'Translation of the meaning (sunnah.com).'**
   String get noteSunnahEnglish;
 
+  /// Under a hadith whose translation in the reader's language is HadeethEnc's.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation of the meaning (hadeethenc.com).'**
+  String get noteHadeethEnc;
+
   /// No description provided for @noteRussian.
   ///
   /// In en, this message translates to:
@@ -1483,6 +1855,78 @@ abstract class L {
   /// In en, this message translates to:
   /// **'It\'s the night\'s last third, until {fajr} — many take this as the time a prayer is most readily answered (Sahih Muslim 758).'**
   String lastThird(String fajr);
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @setAsWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as wallpaper'**
+  String get setAsWallpaper;
+
+  /// No description provided for @wallpaperWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the wallpaper on'**
+  String get wallpaperWhere;
+
+  /// No description provided for @wallpaperHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen'**
+  String get wallpaperHome;
+
+  /// No description provided for @wallpaperLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen'**
+  String get wallpaperLock;
+
+  /// No description provided for @wallpaperBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Home and lock screen'**
+  String get wallpaperBoth;
+
+  /// No description provided for @wallpaperSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper set'**
+  String get wallpaperSet;
+
+  /// No description provided for @wallpaperFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t set the wallpaper.'**
+  String get wallpaperFailed;
+
+  /// No description provided for @shareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open sharing.'**
+  String get shareFailed;
+
+  /// No description provided for @swipeForLights.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe for the lights you found'**
+  String get swipeForLights;
+
+  /// No description provided for @cardFoundAgainAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Found again today at {distance}'**
+  String cardFoundAgainAt(String distance);
+
+  /// No description provided for @lightFoundAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Light found again'**
+  String get lightFoundAgain;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

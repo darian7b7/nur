@@ -22,6 +22,10 @@ class FakeCompass implements QiblaSensor {
   Stream<double?> get heading => Stream.periodic(const Duration(milliseconds: 100), (_) => degrees);
   @override
   Future<double> declinationAt(double lat, double lng) async => 0;
+  @override
+  Stream<({int accuracy, double microtesla, double? dip})> get field => const Stream.empty();
+  @override
+  Future<({double microtesla, double dip})?> fieldAt(double lat, double lng) async => null;
 }
 
 void main() {

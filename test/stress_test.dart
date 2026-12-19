@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nur/clock.dart';
 import 'package:nur/core/light.dart';
 import 'package:nur/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nur_test.dart' show loadTestContent, FakeSteps, FakeHomeScreenWidget, FakeLocation;
+import 'test_clock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadTestContent);
+  setUpAll(() => Clock.debugNow = testClock());
+  tearDownAll(() => Clock.debugNow = DateTime.now);
   test('5000 random events: the day only grows, every light is real, nothing throws', () async {
     final r = Random(3);
     final steps = FakeSteps();

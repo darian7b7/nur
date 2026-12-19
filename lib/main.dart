@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_reminders/family_reminders.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,7 @@ import 'l10n/app_localizations.dart';
 import 'reminder.dart';
 import 'steps.dart';
 import 'store.dart';
+import 'ui/prayer_page.dart';
 import 'ui/theme.dart';
 import 'ui/today.dart';
 import 'ui/welcome.dart';
@@ -104,12 +107,21 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _store.startLive());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _store.startLive();
+      // The prayer widget tapped: its times, once Nūr is past the welcome.
+      _prayerWidget = _store.homeWidget.prayerWidgetTapped.listen((_) {
+        if (mounted && _store.welcomed) openPrayerTimes(context);
+      });
+    });
   }
+
+  StreamSubscription<void>? _prayerWidget;
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _prayerWidget?.cancel();
     super.dispose();
   }
 

@@ -89,9 +89,6 @@ class LRu extends L {
   String get lightFound => 'Свет найден';
 
   @override
-  String get lightFoundMore => 'Свет найден · ещё в твоей коллекции';
-
-  @override
   String get weatherQuestion => 'Как снаружи?';
 
   @override
@@ -320,9 +317,6 @@ class LRu extends L {
   }
 
   @override
-  String get yourSteps => 'Твои шаги';
-
-  @override
   String get dailyReminder => 'Ежедневное напоминание о прогулке';
 
   @override
@@ -385,6 +379,75 @@ class LRu extends L {
 
   @override
   String get yourLight => 'Твой свет';
+
+  @override
+  String get namesOfAllah => 'Имена Аллаха';
+
+  @override
+  String get namesOrder => 'В порядке хадиса из «Джами‘ ат-Тирмизи», 3507';
+
+  @override
+  String get namesAbout => 'О 99 именах';
+
+  @override
+  String get namesAboutHadith =>
+      'Хадис о том, что у Аллаха девяносто девять имён и что тот, кто знает их, войдёт в Рай, достоверен: он приводится в «Сахихе» аль-Бухари (2736) и «Сахихе» Муслима (2677).';
+
+  @override
+  String get namesAboutList =>
+      'Сам же перечень имён — не слова Пророка ﷺ. Он приводится только в «Джами‘» ат-Тирмизи (3507), и многие знатоки хадисов, среди них Ибн Хаджар, считали, что его добавил один из передатчиков. Учёные собирали имена из Корана и Сунны, и их перечни немного различаются. Нур следует перечню ат-Тирмизи, которому следует большинство книг.';
+
+  @override
+  String get namesAboutMore =>
+      'Имена Аллаха не ограничиваются этими девяноста девятью. Ан-Навави писал, что учёные единодушны: этот хадис не ограничивает Его имена, а сообщает о награде за эти. И ничто в этом мире не подобно Ему: «Нет ничего подобного Ему» (сура «аш-Шура», 42:11).';
+
+  @override
+  String get namesReferences => 'Источники';
+
+  @override
+  String get namesRefIbnHajar => 'Ибн Хаджар, «Фатх аль-Бари»';
+
+  @override
+  String get namesRefNawawi => 'Ан-Навави, «Шарх Сахих Муслим»';
+
+  @override
+  String get namesToday => 'Имя дня';
+
+  @override
+  String namesProgress(int count) {
+    return '$count из 99 · новое имя каждый день';
+  }
+
+  @override
+  String namesShowVerses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Показать $count аятов',
+      few: 'Показать $count аята',
+      one: 'Показать $count аят',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get namesShowHadith => 'Показать хадис';
+
+  @override
+  String get namesNotInQuran =>
+      'Этого имени нет в Коране в такой форме. Оно приводится в списке имён у ат-Тирмизи.';
+
+  @override
+  String get namesByMeaning =>
+      'Этого имени нет в Коране в такой форме. В этих аятах Коран говорит это об Аллахе словом того же корня.';
+
+  @override
+  String get namesAllahVerses =>
+      'Имя Аллаха звучит во всём Коране. Здесь — аяты, где сказано: «Я — Аллах» и «Он — Аллах».';
+
+  @override
+  String get namesHadithByMeaning =>
+      'Хадис говорит это об Аллахе словом того же корня.';
 
   @override
   String foundOf(String count, String total) {
@@ -478,6 +541,84 @@ class LRu extends L {
       'Нажми и удерживай главный экран, выбери «Виджеты», затем Nūr.';
 
   @override
+  String get prayerMethod => 'Метод расчёта';
+
+  @override
+  String get prayerForArea => 'Выбран для твоего региона';
+
+  @override
+  String get prayerOtherMethods => 'Другие методы';
+
+  @override
+  String get prayerMethodMwl => 'Всемирная исламская лига';
+
+  @override
+  String get prayerMethodIsna => 'Исламское общество Северной Америки';
+
+  @override
+  String get prayerMethodEgypt => 'Египетское управление геодезии';
+
+  @override
+  String get prayerMethodMakkah => 'Умм аль-Кура, Мекка';
+
+  @override
+  String get prayerMethodKarachi => 'Университет исламских наук, Карачи';
+
+  @override
+  String get prayerMethodTurkey => 'Диянет, Турция';
+
+  @override
+  String get prayerMethodDubai => 'Дубай';
+
+  @override
+  String get prayerMethodQatar => 'Катар';
+
+  @override
+  String get prayerMethodKuwait => 'Кувейт';
+
+  @override
+  String get prayerMethodSeasia => 'Индонезия, Малайзия, Сингапур';
+
+  @override
+  String get asrMajority => 'Шафиитский, маликитский, ханбалитский';
+
+  @override
+  String get asrMajorityNote => 'Когда тень равна длине предмета';
+
+  @override
+  String get asrHanafi => 'Ханафитский';
+
+  @override
+  String get asrHanafiNote => 'Когда тень вдвое длиннее';
+
+  @override
+  String get prayerTapToMove =>
+      'Нажми на время, чтобы сдвинуть его по расписанию своей мечети.';
+
+  @override
+  String get prayerFromSunnah => 'Из Сунны';
+
+  @override
+  String prayerMinutes(String minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String get prayerReset => 'Вернуть рассчитанное время';
+
+  @override
+  String get prayerCalculated =>
+      'Рассчитано на твоём телефоне для твоего места. Расписание твоей мечети важнее.';
+
+  @override
+  String prayerSettingsSummary(String method, String asr) {
+    return '$method · аср: $asr';
+  }
+
+  @override
+  String get prayerMoved => 'Время сдвинуто по мечети';
+
+  @override
   String get prayerFajr => 'Фаджр';
 
   @override
@@ -515,6 +656,39 @@ class LRu extends L {
   String get qiblaTurn => 'Поворачивайся, пока стрелка не укажет прямо вверх.';
 
   @override
+  String get qiblaCalibrate => 'Откалибруй компас';
+
+  @override
+  String get qiblaCalibrateHow =>
+      'Держи телефон перед собой. Наклони его вперёд и назад, потом влево и вправо, затем держи его горизонтально и поверни на полный круг. Медленно, два раза.';
+
+  @override
+  String get qiblaCalibrateAway =>
+      'Делай это подальше от металла и электроники, сняв магнитный чехол или держатель.';
+
+  @override
+  String get qiblaMagnetTitle => 'Здесь компас сбивается';
+
+  @override
+  String get qiblaMagnet =>
+      'Сталь в стенах и полу, машина, металлическая мебель, магнитный чехол или держатель, электроника рядом сбивают компас. Попробуй другое место — у окна или на улице — и сними магнитный чехол.';
+
+  @override
+  String get qiblaAccuracyLow => 'Точность компаса: низкая';
+
+  @override
+  String get qiblaAccuracyMedium => 'Точность компаса: средняя';
+
+  @override
+  String get qiblaAccuracyHigh => 'Точность компаса: высокая';
+
+  @override
+  String get qiblaReady => 'Компас готов.';
+
+  @override
+  String get qiblaCheck => 'Стрелка показывает неверно? Откалибруй компас';
+
+  @override
   String get qiblaNoCompass =>
       'У этого устройства нет компасного датчика, поэтому Нур не может указать направление отсюда.';
 
@@ -529,6 +703,9 @@ class LRu extends L {
   String get locationTitle => 'Местоположение';
 
   @override
+  String get permissions => 'Разрешения';
+
+  @override
   String get locationAllowed =>
       'Разрешено. Ты можешь выключить это в любое время в настройках телефона.';
 
@@ -538,7 +715,7 @@ class LRu extends L {
 
   @override
   String get locationWhy =>
-      'Твоё примерное местоположение — для времён молитв ниже, Киблы и напоминания о Зухре. В поездках они следуют за тобой по месту, которое телефон уже знает, без отслеживания. Хранится только текущее место, на этом телефоне. «Считать только прогулки на улице» тоже использует его — чтобы проверить, находишься ли ты в одном из своих мест. Выключено, пока ты не разрешишь здесь.';
+      'Твоё примерное местоположение — для времён молитв ниже, Киблы, напоминания о Зухре и чтобы солнце и луна на небе стояли там, где они на самом деле. В поездках они следуют за тобой по месту, которое телефон уже знает, без отслеживания. Хранится только текущее место, на этом телефоне. «Считать только прогулки на улице» тоже использует его — чтобы проверить, находишься ли ты в одном из своих мест. Выключено, пока ты не разрешишь здесь.';
 
   @override
   String get locationWhyQibla =>
@@ -567,7 +744,7 @@ class LRu extends L {
 
   @override
   String get prayerTimesNote =>
-      'Рассчитаны из твоего местоположения, а не загружены: стандартная (шафиитская) конвенция для Аср. Не замена проверенному местному расписанию.';
+      'Рассчитывается на твоём телефоне для твоего места, ничего не загружается. Выбери метод и аср или подстрой время под свою мечеть.';
 
   @override
   String get prayerLocationNote =>
@@ -597,23 +774,32 @@ class LRu extends L {
       'Фаджр и Аср — согласно хадису — также время, когда ночные и дневные записывающие ангелы сменяют друг друга (Сахих Муслим 632).';
 
   @override
-  String ishraqLine(String from, String to) {
-    return 'После Фаджра до восхода ($from–$to): останься в зикре, затем соверши два ракʿата — согласно хадису это награда полного хаджа и ʿумры (Джамиʿ ат-Тирмизи 586, хасан).';
+  String sunnahAfterFajr(String times) {
+    return 'После Фаджра · $times';
   }
 
   @override
-  String get showHijriDate => 'Показывать сегодняшнюю дату по хиджре';
+  String get sunnahAfterFajrHadith =>
+      'От Джабира ибн Самуры, да будет доволен им Аллах, передаётся, что: «Когда пророк, да благословит его Аллах и приветствует, совершал молитву фаджр, он оставался сидеть на том месте, где её совершил, до тех пор, пока солнце не поднималось и не становилось ярким. …»';
+
+  @override
+  String get sunnahAfterFajrSource => 'Сахих Муслим 670';
+
+  @override
+  String sunnahDuha(String from) {
+    return 'Молитва духа · с $from';
+  }
+
+  @override
+  String get sunnahDuhaHadith =>
+      'От Абу Хурайры, да будет доволен им Аллах, передается, что он сказал: «Мой любимый друг, да благословит его Аллах и приветствует, завещал мне три вещи: поститься три дня каждого месяца, совершать два ракаата молитвы духа и совершать витр перед тем, как лечь спать».';
+
+  @override
+  String get sunnahDuhaSource => 'Сахих аль-Бухари 1981 · Сахих Муслим 721';
 
   @override
   String get hijriNote =>
       'Рассчитанный (гражданский) исламский календарь. Может отличаться на день от объявления твоей мечети по наблюдению луны — это нормально, не ошибка здесь.';
-
-  @override
-  String get showIshraq => 'Показывать заметку об Ишраке';
-
-  @override
-  String get ishraqNote =>
-      'Небольшая строка под временами молитв: после Фаджра оставайся в зикре до восхода, затем соверши два ракʿата.';
 
   @override
   String get widgetAppearance => 'Внешний вид виджета';
@@ -637,6 +823,27 @@ class LRu extends L {
   String get themePlain => 'Простой';
 
   @override
+  String get themeDawn => 'Рассвет';
+
+  @override
+  String get themeOasis => 'Оазис';
+
+  @override
+  String get themeLantern => 'Фонарь';
+
+  @override
+  String get themeDune => 'Дюна';
+
+  @override
+  String get themeBosphorus => 'Босфор';
+
+  @override
+  String get themeRose => 'Роза';
+
+  @override
+  String get themeOwn => 'Свои';
+
+  @override
   String get nextPrayerCaps => 'СЛЕДУЮЩАЯ МОЛИТВА';
 
   @override
@@ -644,7 +851,11 @@ class LRu extends L {
 
   @override
   String get onlyOutdoorNote =>
-      'Когда ты в месте, которое закрепил(а), Нур по-прежнему считает твои шаги, но не засчитывает их в сегодняшнюю прогулку. Для этого он проверяет твоё точное местоположение, пока открыт, а Android сообщает ему, когда ты ходил(а), пока он был закрыт. Отмеченные места и данные о прогулках остаются на этом телефоне, и их можно удалить в любой момент.';
+      'Шаги в закреплённых местах не засчитываются в сегодняшнюю прогулку.';
+
+  @override
+  String get onlyOutdoorHow =>
+      'Нур по-прежнему их считает, просто не для прогулки. Для этого он проверяет твоё точное местоположение, пока открыт, а Android сообщает ему, когда ты ходил(а), пока он был закрыт. Отмеченные места и данные о прогулках остаются на этом телефоне, и их можно удалить в любой момент.';
 
   @override
   String get placesNote =>
@@ -796,10 +1007,17 @@ class LRu extends L {
   String get noteQuran => 'Перевод смыслов (Марказ Руввад ат-Тарджама).';
 
   @override
+  String get noteQuranEnglish =>
+      'Английский перевод смыслов (Saheeh International).';
+
+  @override
   String get noteSunnah => 'Перевод смыслов (Абдулла Нирша, daura.com).';
 
   @override
   String get noteSunnahEnglish => 'Английский перевод смыслов (sunnah.com).';
+
+  @override
+  String get noteHadeethEnc => 'Перевод смыслов (hadeethenc.com).';
 
   @override
   String get noteRussian =>
@@ -809,4 +1027,42 @@ class LRu extends L {
   String lastThird(String fajr) {
     return 'Сейчас последняя треть ночи, до $fajr — многие видят в этом время, когда ду‘а принимается скорее всего (Сахих Муслим 758).';
   }
+
+  @override
+  String get share => 'Поделиться';
+
+  @override
+  String get setAsWallpaper => 'Сделать обоями';
+
+  @override
+  String get wallpaperWhere => 'Установить обои на';
+
+  @override
+  String get wallpaperHome => 'Главный экран';
+
+  @override
+  String get wallpaperLock => 'Экран блокировки';
+
+  @override
+  String get wallpaperBoth => 'Главный экран и экран блокировки';
+
+  @override
+  String get wallpaperSet => 'Обои установлены';
+
+  @override
+  String get wallpaperFailed => 'Не удалось установить обои.';
+
+  @override
+  String get shareFailed => 'Не удалось открыть «Поделиться».';
+
+  @override
+  String get swipeForLights => 'Листайте, чтобы увидеть найденный свет';
+
+  @override
+  String cardFoundAgainAt(String distance) {
+    return 'Снова найден сегодня на $distance';
+  }
+
+  @override
+  String get lightFoundAgain => 'Свет найден снова';
 }

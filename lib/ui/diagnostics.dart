@@ -5,10 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../clock.dart';
 import '../core/light.dart';
 import '../core/qibla.dart';
 import '../credit_log.dart';
 import '../place_gate.dart';
+import '../premium.dart';
 import '../store.dart';
 import 'theme.dart';
 
@@ -29,7 +31,7 @@ class _Diagnostics extends StatelessWidget {
   Widget build(BuildContext context) {
     const muted = creamMuted;
     final s = store;
-    final now = DateTime.now();
+    final now = Clock.now();
     final today = Store.dayKey(now);
     final outdoor = s.outdoorStepsPerDay[today] ?? 0;
     final fix = s.lastPlaceCheckFix;
@@ -45,9 +47,12 @@ class _Diagnostics extends StatelessWidget {
             child: Text(label, style: TextStyle(color: muted, fontSize: 13)),
           ),
           const SizedBox(width: 12),
-          Text(
-            value,
-            style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
           ),
         ],
       ),
@@ -165,21 +170,37 @@ class _Diagnostics extends StatelessWidget {
               TextButton(onPressed: found == allLights.length ? null : s.debugFindAll, child: const Text('Unlock all lights')),
             ],
           ),
-          sectionLabel('Premium (dev)'),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: s.premiumUnlocked,
-            onChanged: s.setPremiumUnlocked,
-            activeThumbColor: gold,
-            title: const Text(
-              'Unlock premium features',
-              style: TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              'The night skies in Settings. Off: Today shows Nūr\'s own sky again.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.35),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${s.namesMet} of 99 names met',
+                  style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: () => s.debugMeetNames(s.namesMet == 99 ? 0 : 99),
+                child: Text(s.namesMet == 99 ? 'Forget the names' : 'Meet all names'),
+              ),
+            ],
           ),
+          sectionLabel('Premium (dev)'),
+          // Bought or not, one by one (Everything also gives the others). Off again: Today shows Nūr's own
+          // sky and the widgets the Night theme; the choices are kept.
+          for (final p in Product.values)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.owned.containsKey(p.id),
+              onChanged: (on) => s.setOwned(p, on),
+              activeThumbColor: gold,
+              title: Text(
+                '${p.name} (${p.priceLabel})',
+                style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              subtitle: p == Product.all
+                  ? Text('All of them, and the supporter mark on Today.', style: TextStyle(color: muted, fontSize: 12, height: 1.35))
+                  : null,
+            ),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
